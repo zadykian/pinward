@@ -11,6 +11,7 @@ import QuartzCore
         contentRect: .zero, styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
     let entryField = NSSecureTextField()
     let repeatField = NSSecureTextField()
+    let keepBox = NSButton(checkboxWithTitle: "Keep this PIN on this Mac", target: nil, action: nil)
     let errorLabel = NSTextField(wrappingLabelWithString: "")
     let acceptButton = NSButton(title: "", target: nil, action: nil)
     let refuseButton = NSButton(title: "", target: nil, action: nil)
@@ -61,11 +62,12 @@ import QuartzCore
             return
         }
         let typed = SecretBytes(entryField.stringValue)
-        if let refusal = entry.refusal(of: typed, repeated: SecretBytes(repeatField.stringValue)) {
+        let keep = entry.offersKeeping && keepBox.state == .on
+        if let refusal = entry.refusal(of: typed, repeated: SecretBytes(repeatField.stringValue), keep: keep) {
             showError(refusal)
             window.makeFirstResponder(entry.repeated == nil ? entryField : repeatField)
         } else {
-            whenAnswered(.entered(typed))
+            whenAnswered(.entered(typed, keep: keep))
         }
     }
 
@@ -119,6 +121,7 @@ import QuartzCore
         if case .entry(let entry) = prompt.question {
             addField(entryField, entry.label)
             if let repeated = entry.repeated { addField(repeatField, repeated.label) }
+            if entry.offersKeeping { addRow(keepBox) }
         }
         let buttons = NSStackView()
         buttons.setViews([refuseButton, cancelButton, acceptButton], in: .trailing)

@@ -13,6 +13,8 @@ import Foundation
         var accept: String?
         var refuse: String?
         var cancel: String?
+        /// The name of the passphrase that the agent asks for, or `--clear` for a card's PIN.
+        var keyInfo: String?
     }
 
     /// The commands that set a text.
@@ -25,17 +27,21 @@ import Foundation
         "SETOK": \.accept,
         "SETNOTOK": \.refuse,
         "SETCANCEL": \.cancel,
+        "SETKEYINFO": \.keyInfo,
     ]
 
     private let dialog: any Dialog
+    private let vault: Vault
     private var texts = Texts()
-    /// The agent's own labels, by the options' names, for what no command sets.
-    private var labels: [String: String] = [:]
+    /// The agent's options by their names: its own labels, for what no command sets, and its client.
+    private var options: [String: String] = [:]
+    private var hasAskedForEntry = false
     /// The wait of a dialog where the agent sets none: gpg's agent asks nobody else while one is open.
     private var timeout: TimeInterval = 60
 
-    package init(dialog: any Dialog) {
+    package init(dialog: any Dialog, vault: Vault) {
         self.dialog = dialog
+        self.vault = vault
     }
 
     /// Greets, then answers each line of `channel` until `BYE` or the input's end.
@@ -66,17 +72,17 @@ import Foundation
         case "RESET":
             texts = Texts()
             return .ok()
-        // pinward keeps no passphrase that these could name, and a match shows by the dialog's end.
-        case "SETKEYINFO", "CLEARPASSPHRASE", "SETREPEATOK": return .ok()
+        // pinward keeps no passphrase that this could name, and a match shows by the dialog's end.
+        case "CLEARPASSPHRASE", "SETREPEATOK": return .ok()
         case "BYE": return .ok(ends: true)
         default: return .refused(.unknownCommand)
         }
     }
 
-    /// Takes every option, as an error on some ends the agent's prompt, and uses the labels alone.
+    /// Takes every option, as an error on some ends the agent's prompt.
     private func setOption(_ text: String) -> Reply {
         let parts = text.split(separator: "=", maxSplits: 1)
-        if parts.count == 2 { labels[String(parts[0])] = String(parts[1]) }
+        if parts.count == 2 { options[String(parts[0])] = String(parts[1]) }
         return .ok()
     }
 
@@ -104,8 +110,63 @@ import Foundation
                 label: Self.first(label) ?? "Repeat:", mismatch: Self.first(texts.mismatch) ?? "The two differ")
         }
         texts.repeated = nil
-        let label = Self.first(texts.prompt, labels["default-prompt"]) ?? "PIN:"
-        return ask(.entry(Entry(label: label, repeated: repeated)))
+        let label = Self.first(texts.prompt, options["default-prompt"]) ?? "PIN:"
+        let isFirst = !hasAskedForEntry
+        hasAskedForEntry = true
+        let entry = Entry(label: label, repeated: repeated)
+        let card = CardPrompt(label: texts.prompt, description: texts.description, keyInfo: texts.keyInfo)
+        guard let card, repeated == nil else { return ask(.entry(entry)) }
+        return askForPin(entry, of: card, isFirst: isFirst)
+    }
+
+    /// Answers a card's prompt with its stored PIN, or lets the user type it. A stored PIN goes out
+    /// once a process: the agent of a later GnuPG may ask again where the card has refused one.
+    private func askForPin(_ entry: Entry, of card: CardPrompt, isFirst: Bool) -> Reply {
+        let isRefused = card.hasRemainingAttempts || texts.error != nil
+        if isRefused { vault.delete(card.serial) }
+        do {
+            guard let sealed = try vault.store.pin(of: card.serial) else {
+                var entry = entry
+                entry.offersKeeping = true
+                return ask(.entry(entry), card: card.serial)
+            }
+            // A refused PIN is here only where its deletion failed.
+            guard isFirst, !isRefused else { return ask(.entry(entry)) }
+            return release(sealed, of: card.serial, orAsk: entry)
+        } catch {
+            return askPastUnopened(entry, error.localizedDescription)
+        }
+    }
+
+    /// Answers with the stored PIN by the sheet, or lets the user type `entry` where the sheet or
+    /// the key fails.
+    private func release(_ sealed: SealedPin, of serial: CardSerial, orAsk entry: Entry) -> Reply {
+        let request = ReleaseRequest(serial: serial, sealed: sealed, client: client, timeout: timeout)
+        switch vault.sheet.release(request) {
+        case .released(let pin):
+            defer { pin.wipe() }
+            return Reply(entry: pin, repeated: false)
+        case .canceled: return .refused(.canceled)
+        // The agent's client is gone, so the program ends too.
+        case .interrupted: return .refused(.canceled, ends: true)
+        case .timedOut: return .refused(.timeout)
+        case .noWindowSession: return .refused(.noPinentry)
+        case .sheetFailed(let reason):
+            texts.error = "The system did not release the stored PIN: \(reason)"
+            return ask(.entry(entry))
+        case .failed(let reason): return askPastUnopened(entry, reason)
+        }
+    }
+
+    /// Lets the user type a PIN whose stored copy does not open.
+    private func askPastUnopened(_ entry: Entry, _ reason: String) -> Reply {
+        texts.error = "The stored PIN does not open: \(reason)\nRun `pinward forget` to delete it."
+        return ask(.entry(entry))
+    }
+
+    /// The process that asked the agent, from its option `owner=PID/UID HOST`.
+    private var client: Int32? {
+        options["owner"].flatMap { Int32($0.prefix { $0 != "/" }) }
     }
 
     /// Passes over a word that it does not know, as an error here ends the agent's signature.
@@ -113,12 +174,15 @@ import Foundation
         ask(words.contains("--one-button") ? .notice : .confirmation(acceptHasFocus: words.contains("--focus=ok")))
     }
 
-    private func ask(_ question: Prompt.Question) -> Reply {
+    /// Shows the dialog. An entry that the user keeps is stored as the PIN of `card` before the
+    /// answer, as the agent may start its next pinentry right after it.
+    private func ask(_ question: Prompt.Question, card: CardSerial? = nil) -> Reply {
         let answer = dialog.answer(to: prompt(question))
         texts.error = nil
         switch answer {
-        case .entered(let entry):
+        case .entered(let entry, let keep):
             defer { entry.wipe() }
+            if keep, let card { vault.keep(entry, of: card) }
             return Reply(entry: entry, repeated: question.isRepeated)
         case .confirmed: return .ok()
         case .refused: return .refused(.notConfirmed)
@@ -133,10 +197,10 @@ import Foundation
             question: question,
             description: Self.shown(texts.description ?? ""),
             error: Self.first(texts.error),
-            accept: ButtonLabel(Self.first(texts.accept, labels["default-ok"]) ?? "OK"),
+            accept: ButtonLabel(Self.first(texts.accept, options["default-ok"]) ?? "OK"),
             refuse: question.isConfirmation ? Self.first(texts.refuse).map(ButtonLabel.init) : nil,
             cancel: question == .notice
-                ? nil : ButtonLabel(Self.first(texts.cancel, labels["default-cancel"]) ?? "Cancel"),
+                ? nil : ButtonLabel(Self.first(texts.cancel, options["default-cancel"]) ?? "Cancel"),
             timeout: timeout)
     }
 

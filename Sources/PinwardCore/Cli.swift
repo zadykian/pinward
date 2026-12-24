@@ -10,14 +10,18 @@ package enum Cli {
     package enum Call: Equatable {
         /// Answers gpg's agent on the standard streams.
         case serve
+        /// Deletes the stored PINs.
+        case forget
         case finished(Outcome)
     }
 
     static let usage = """
         usage: pinward [--display VALUE]
+               pinward forget
                pinward --version
 
         gpg's agent starts pinward by the first form, as its pinentry-program.
+        forget deletes each PIN that pinward keeps on this Mac.
 
         """
 
@@ -25,9 +29,21 @@ package enum Cli {
     package static func call(_ arguments: [String]) -> Call {
         // gpg's agent names its X display where it has one. A Mac's window session needs none.
         if arguments.isEmpty || (arguments.count == 2 && arguments[0] == "--display") { return .serve }
+        if arguments == ["forget"] { return .forget }
         if arguments == ["--version"] {
             return .finished(Outcome(status: .success, output: "pinward \(Version.current)\n"))
         }
         return .finished(Outcome(status: .usage, errors: usage))
+    }
+
+    /// Deletes the PINs of `store`. A store that holds none is no failure.
+    package static func forget(_ store: PinStore) -> Outcome {
+        do {
+            try store.deleteAll()
+            return Outcome(status: .success, output: "pinward keeps no PIN on this Mac now\n")
+        } catch {
+            let reason = error.localizedDescription
+            return Outcome(status: .failure, errors: "pinward: the stored PINs remain: \(reason)\n")
+        }
     }
 }

@@ -6,8 +6,8 @@
 
 /// How a dialog ended.
 package enum Answer {
-    /// What the user typed, which the caller wipes.
-    case entered(SecretBytes)
+    /// What the user typed, which the caller wipes, and whether to keep it on this Mac.
+    case entered(SecretBytes, keep: Bool = false)
     case confirmed
     /// The button of `SETNOTOK`.
     case refused

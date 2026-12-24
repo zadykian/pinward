@@ -6,7 +6,11 @@ import Testing
 /// The answers to what is no prompt. The error numbers are libgpg-error's codes with the source
 /// Pinentry, as gpg's agent reads them.
 @MainActor @Suite struct SessionTests {
-    private let session = Session(dialog: ScriptedDialog([]))
+    private let session: Session
+
+    init() throws {
+        session = Session(dialog: ScriptedDialog([]), vault: try ScriptedVault().vault)
+    }
 
     @Test(arguments: [
         "OPTION no-grab",

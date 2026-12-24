@@ -12,8 +12,13 @@ package final class SecretBytes {
     }
 
     package convenience init(_ text: String) {
-        self.init(capacity: text.utf8.count)
-        append(text.utf8)
+        self.init(copying: text.utf8)
+    }
+
+    /// Takes a copy: the caller wipes its own.
+    package convenience init(copying bytes: some Collection<UInt8>) {
+        self.init(capacity: bytes.count)
+        append(bytes)
     }
 
     deinit {
@@ -28,7 +33,7 @@ package final class SecretBytes {
         }
     }
 
-    func withBytes<Result>(_ body: (UnsafeRawBufferPointer) throws -> Result) rethrows -> Result {
+    package func withBytes<Result>(_ body: (UnsafeRawBufferPointer) throws -> Result) rethrows -> Result {
         try body(UnsafeRawBufferPointer(rebasing: buffer[..<count]))
     }
 

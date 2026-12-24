@@ -47,7 +47,7 @@ struct Reply {
         Reply((lines + ["OK"]).map { $0 + "\n" }.joined(), ends: ends)
     }
 
-    static func refused(_ refusal: Refusal) -> Reply { Reply(refusal.line) }
+    static func refused(_ refusal: Refusal, ends: Bool = false) -> Reply { Reply(refusal.line, ends: ends) }
 
     /// The entry on one data line, as gpg's agent refuses a second, or on none where it is empty.
     init(entry: SecretBytes, repeated: Bool) {

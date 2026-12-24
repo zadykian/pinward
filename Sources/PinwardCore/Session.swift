@@ -27,13 +27,16 @@ import Foundation
         "SETCANCEL": \.cancel,
     ]
 
+    private let dialog: any Dialog
     private var texts = Texts()
     /// The agent's own labels, by the options' names, for what no command sets.
     private var labels: [String: String] = [:]
     /// The wait of a dialog where the agent sets none: gpg's agent asks nobody else while one is open.
     private var timeout: TimeInterval = 60
 
-    package init() {}
+    package init(dialog: any Dialog) {
+        self.dialog = dialog
+    }
 
     /// Greets, then answers each line of `channel` until `BYE` or the input's end.
     package func serve(_ channel: LineChannel) {
@@ -54,6 +57,9 @@ import Foundation
 
     private func perform(_ command: Command) -> Reply {
         switch command.name {
+        case "GETPIN": return askForEntry()
+        case "CONFIRM": return confirm(command.words)
+        case "MESSAGE": return ask(.notice)
         case "OPTION": return setOption(command.text)
         case "SETTIMEOUT": return setTimeout(command.text)
         case "GETINFO": return information(command.text)
@@ -90,5 +96,58 @@ import Foundation
         case "pid": .ok("D \(ProcessInfo.processInfo.processIdentifier)")
         default: .refused(.parameter)
         }
+    }
+
+    private func askForEntry() -> Reply {
+        let repeated = texts.repeated.map { label in
+            Entry.Repeat(
+                label: Self.first(label) ?? "Repeat:", mismatch: Self.first(texts.mismatch) ?? "The two differ")
+        }
+        texts.repeated = nil
+        let label = Self.first(texts.prompt, labels["default-prompt"]) ?? "PIN:"
+        return ask(.entry(Entry(label: label, repeated: repeated)))
+    }
+
+    /// Passes over a word that it does not know, as an error here ends the agent's signature.
+    private func confirm(_ words: [Substring]) -> Reply {
+        ask(words.contains("--one-button") ? .notice : .confirmation(acceptHasFocus: words.contains("--focus=ok")))
+    }
+
+    private func ask(_ question: Prompt.Question) -> Reply {
+        let answer = dialog.answer(to: prompt(question))
+        texts.error = nil
+        switch answer {
+        case .entered(let entry):
+            defer { entry.wipe() }
+            return Reply(entry: entry, repeated: question.isRepeated)
+        case .confirmed: return .ok()
+        case .refused: return .refused(.notConfirmed)
+        case .canceled: return .refused(.canceled)
+        case .timedOut: return .refused(.timeout)
+        case .noWindowSession: return .refused(.noPinentry)
+        }
+    }
+
+    private func prompt(_ question: Prompt.Question) -> Prompt {
+        Prompt(
+            question: question,
+            description: Self.shown(texts.description ?? ""),
+            error: Self.first(texts.error),
+            accept: ButtonLabel(Self.first(texts.accept, labels["default-ok"]) ?? "OK"),
+            refuse: question.isConfirmation ? Self.first(texts.refuse).map(ButtonLabel.init) : nil,
+            cancel: question == .notice
+                ? nil : ButtonLabel(Self.first(texts.cancel, labels["default-cancel"]) ?? "Cancel"),
+            timeout: timeout)
+    }
+
+    /// The description without the bytes that mark a card's block, whose rows are lines already, and
+    /// without the line feed that ends a file key's.
+    private static func shown(_ description: String) -> String {
+        description.filter { $0 != "\u{1E}" && $0 != "\u{1F}" }.trimmingCharacters(in: .newlines)
+    }
+
+    /// The first of `texts` that says anything.
+    private static func first(_ texts: String?...) -> String? {
+        texts.lazy.compactMap { $0 }.first { !$0.isEmpty }
     }
 }

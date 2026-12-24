@@ -13,8 +13,14 @@ import Testing
 
         var entries: [String?] {
             answers.map { answer in
-                guard case .entered(let entry) = answer else { return nil }
+                guard case .entered(let entry, _) = answer else { return nil }
                 return entry.withBytes { String(bytes: $0, encoding: .utf8) }
+            }
+        }
+
+        var kept: [Bool] {
+            answers.map { answer in
+                if case .entered(_, let keep) = answer { keep } else { false }
             }
         }
     }
@@ -51,6 +57,36 @@ import Testing
         becomeKey(panel)
         panel.acceptButton.performClick(nil)
         #expect(record.entries == ["123456"])
+        #expect(record.kept == [false])
+        #expect(panel.keepBox.window == nil)
+    }
+
+    @Test func aPinIsKeptWhereItsBoxIsChecked() {
+        let panel = panel(.entry(Entry(label: "PIN", offersKeeping: true)))
+        #expect(panel.keepBox.window === panel.window)
+        #expect(panel.keepBox.title == "Keep this PIN on this Mac")
+        #expect(panel.keepBox.state == .off)
+        becomeKey(panel)
+        panel.entryField.stringValue = "123456"
+        panel.acceptButton.performClick(nil)
+        panel.keepBox.performClick(nil)
+        panel.acceptButton.performClick(nil)
+        #expect(record.entries == ["123456", "123456"])
+        #expect(record.kept == [false, true])
+    }
+
+    @Test func aShortPinIsKeptByNoDialog() {
+        let panel = panel(.entry(Entry(label: "PIN", offersKeeping: true)))
+        becomeKey(panel)
+        panel.keepBox.performClick(nil)
+        panel.entryField.stringValue = "12345"
+        panel.acceptButton.performClick(nil)
+        #expect(record.answers.isEmpty)
+        #expect(!panel.errorLabel.isHidden)
+        panel.keepBox.performClick(nil)
+        panel.acceptButton.performClick(nil)
+        #expect(record.entries == ["12345"])
+        #expect(record.kept == [false])
     }
 
     @Test func aRepeatThatDiffersShowsTheAgentsTextAndStaysOpen() {

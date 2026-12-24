@@ -34,6 +34,8 @@ package struct Entry: Equatable {
     package var label: String
     /// The second field's label and the text that says that the two differ, for a new passphrase.
     package var repeated: Repeat?
+    /// Whether the dialog has the checkbox that keeps the PIN on this Mac.
+    package var offersKeeping = false
 
     package struct Repeat: Equatable {
         package var label: String
@@ -41,9 +43,14 @@ package struct Entry: Equatable {
     }
 
     /// Why the dialog refuses what its fields hold and stays open, or nil where it takes `first` as
-    /// the answer.
-    package func refusal(of first: SecretBytes, repeated second: SecretBytes) -> String? {
+    /// the answer. `keep` is the checkbox's state.
+    package func refusal(of first: SecretBytes, repeated second: SecretBytes, keep: Bool) -> String? {
         if let repeated, !first.holdsTheSame(as: second) { return repeated.mismatch }
+        if keep, !Self.canKeep(first) { return "The card takes a PIN of 6 characters or more" }
         return Reply.fits(first) ? nil : "This is longer than gpg's agent takes"
     }
+
+    /// Whether `pin` may be stored. scdaemon refuses one under 6 bytes itself, and spends no try of
+    /// the card's, so no later prompt would tell that the stored PIN is wrong.
+    static func canKeep(_ pin: SecretBytes) -> Bool { pin.count >= 6 }
 }

@@ -117,7 +117,7 @@ import Foundation
         let answer = dialog.answer(to: prompt(question))
         texts.error = nil
         switch answer {
-        case .entered(let entry):
+        case .entered(let entry, _):
             defer { entry.wipe() }
             return Reply(entry: entry, repeated: question.isRepeated)
         case .confirmed: return .ok()

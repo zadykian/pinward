@@ -49,6 +49,40 @@ import Testing
         #expect(agent.program.end() == .success)
     }
 
+    // The system draws its sheet itself: a window of the program's own is the typed dialog.
+    @Test func aStoredPinThatDoesNotOpenIsTyped() throws {
+        let home = try ProgramHome(storing: "no sealed PIN")
+        let agent = try Agent(home: home)
+        #expect(agent.reply() == ["OK"])
+        for line in card() { #expect(agent.ask(line).last == "OK") }
+        agent.send("GETPIN")
+        try #require(agent.waits(forAWindow: true))
+        #expect(agent.reply() == ["ERR 83886142 nobody answered in time"])
+        #expect(home.holdsPin)
+    }
+
+    @Test func remainingAttemptsDeleteAStoredPinOnDisk() throws {
+        let home = try ProgramHome(storing: "no sealed PIN")
+        let agent = try Agent(home: home)
+        #expect(agent.reply() == ["OK"])
+        for line in card(after: "%0A%0ARemaining attempts: 2") { #expect(agent.ask(line).last == "OK") }
+        agent.send("GETPIN")
+        try #require(agent.waits(forAWindow: true))
+        #expect(!home.holdsPin)
+        kill(agent.program.process.processIdentifier, SIGINT)
+        #expect(agent.reply() == ["ERR 83886179 canceled"])
+    }
+
+    /// The lines of the prompt for the user PIN of the card that `ProgramHome` stores one for.
+    private func card(after: String = "") -> [String] {
+        start + [
+            "SETTIMEOUT 3",
+            "SETKEYINFO --clear",
+            "SETDESC Please unlock the card%0A%0A\u{1E}Number\u{1F}: 12 345 678%0AHolder\u{1F}: Ann\(after)",
+            "SETPROMPT PIN",
+        ]
+    }
+
     @Test func anInterruptEndsAnOpenQuestion() throws {
         let agent = try Agent()
         #expect(agent.reply() == ["OK"])
@@ -76,8 +110,8 @@ private final class Agent {
     let program: BuiltProgram
     private let channel: LineChannel
 
-    init(_ arguments: [String] = []) throws {
-        program = try BuiltProgram(arguments)
+    init(_ arguments: [String] = [], home: ProgramHome? = nil) throws {
+        program = try BuiltProgram(arguments, home: home)
         channel = LineChannel(
             input: program.output.fileHandleForReading.fileDescriptor,
             output: program.input.fileHandleForWriting.fileDescriptor)

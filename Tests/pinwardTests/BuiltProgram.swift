@@ -16,14 +16,14 @@ final class BuiltProgram {
     let output = Pipe()
     let errors = Pipe()
 
-    /// Starts the program, with no environment and no signal blocked. A test's thread blocks signals,
-    /// and a program that it starts would too.
-    init(_ arguments: [String] = []) throws {
+    /// Starts the program, with `home` as its whole environment and no signal blocked. A test's thread
+    /// blocks signals, and a program that it starts would too.
+    init(_ arguments: [String] = [], home: ProgramHome? = nil) throws {
         let bundle = Bundle(for: Self.self).bundleURL
         let directory = bundle.pathExtension == "xctest" ? bundle.deletingLastPathComponent() : bundle
         process.executableURL = directory.appending(component: "pinward")
         process.arguments = arguments
-        process.environment = [:]
+        process.environment = home.map { ["HOME": $0.url.path] } ?? [:]
         process.standardInput = input
         process.standardOutput = output
         process.standardError = errors

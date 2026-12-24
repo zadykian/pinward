@@ -33,8 +33,9 @@ import Foundation
     private let dialog: any Dialog
     private let vault: Vault
     private var texts = Texts()
-    /// The agent's options by their names, with its own labels for what no command sets.
+    /// The agent's options by their names: its own labels, for what no command sets, and its client.
     private var options: [String: String] = [:]
+    private var hasAskedForEntry = false
     /// The wait of a dialog where the agent sets none: gpg's agent asks nobody else while one is open.
     private var timeout: TimeInterval = 60
 
@@ -110,30 +111,62 @@ import Foundation
         }
         texts.repeated = nil
         let label = Self.first(texts.prompt, options["default-prompt"]) ?? "PIN:"
+        let isFirst = !hasAskedForEntry
+        hasAskedForEntry = true
         let entry = Entry(label: label, repeated: repeated)
         let card = CardPrompt(label: texts.prompt, description: texts.description, keyInfo: texts.keyInfo)
         guard let card, repeated == nil else { return ask(.entry(entry)) }
-        return askForPin(entry, of: card)
+        return askForPin(entry, of: card, isFirst: isFirst)
     }
 
-    /// Lets the user type a card's PIN, and keep it where none is stored. A refusal by the card deletes
-    /// the stored one.
-    private func askForPin(_ entry: Entry, of card: CardPrompt) -> Reply {
-        if card.hasRemainingAttempts || texts.error != nil { vault.delete(card.serial) }
+    /// Answers a card's prompt with its stored PIN, or lets the user type it. A stored PIN goes out
+    /// once a process: the agent of a later GnuPG may ask again where the card has refused one.
+    private func askForPin(_ entry: Entry, of card: CardPrompt, isFirst: Bool) -> Reply {
+        let isRefused = card.hasRemainingAttempts || texts.error != nil
+        if isRefused { vault.delete(card.serial) }
         do {
-            guard try vault.store.pin(of: card.serial) == nil else { return ask(.entry(entry)) }
-            var entry = entry
-            entry.offersKeeping = true
-            return ask(.entry(entry), card: card.serial)
+            guard let sealed = try vault.store.pin(of: card.serial) else {
+                var entry = entry
+                entry.offersKeeping = true
+                return ask(.entry(entry), card: card.serial)
+            }
+            // A refused PIN is here only where its deletion failed.
+            guard isFirst, !isRefused else { return ask(.entry(entry)) }
+            return release(sealed, of: card.serial, orAsk: entry)
         } catch {
-            return askPastStoredPin(entry, error.localizedDescription)
+            return askPastUnopened(entry, error.localizedDescription)
         }
     }
 
-    /// Lets the user type a PIN whose stored copy stays closed.
-    private func askPastStoredPin(_ entry: Entry, _ reason: String) -> Reply {
+    /// Answers with the stored PIN by the sheet, or lets the user type `entry` where the sheet or
+    /// the key fails.
+    private func release(_ sealed: SealedPin, of serial: CardSerial, orAsk entry: Entry) -> Reply {
+        let request = ReleaseRequest(serial: serial, sealed: sealed, client: client, timeout: timeout)
+        switch vault.sheet.release(request) {
+        case .released(let pin):
+            defer { pin.wipe() }
+            return Reply(entry: pin, repeated: false)
+        case .canceled: return .refused(.canceled)
+        // The agent's client is gone, so the program ends too.
+        case .interrupted: return .refused(.canceled, ends: true)
+        case .timedOut: return .refused(.timeout)
+        case .noWindowSession: return .refused(.noPinentry)
+        case .sheetFailed(let reason):
+            texts.error = "The system did not release the stored PIN: \(reason)"
+            return ask(.entry(entry))
+        case .failed(let reason): return askPastUnopened(entry, reason)
+        }
+    }
+
+    /// Lets the user type a PIN whose stored copy does not open.
+    private func askPastUnopened(_ entry: Entry, _ reason: String) -> Reply {
         texts.error = "The stored PIN does not open: \(reason)\nRun `pinward forget` to delete it."
         return ask(.entry(entry))
+    }
+
+    /// The process that asked the agent, from its option `owner=PID/UID HOST`.
+    private var client: Int32? {
+        options["owner"].flatMap { Int32($0.prefix { $0 != "/" }) }
     }
 
     /// Passes over a word that it does not know, as an error here ends the agent's signature.

@@ -2,13 +2,14 @@ import Foundation
 
 @testable import PinwardCore
 
-/// A vault in a home of its own, with a seal that needs no Mac.
+/// A vault in a home of its own, with a seal and a sheet that need no Mac.
 @MainActor final class ScriptedVault {
     let home: TemporaryHome
+    let sheet = ScriptedSheet()
     let seal = ScriptedSeal()
     private(set) var reports: [String] = []
     var vault: Vault {
-        Vault(store: home.store, seal: seal) { report in
+        Vault(store: home.store, seal: seal, sheet: sheet) { report in
             MainActor.assumeIsolated { self.reports.append(report) }
         }
     }
@@ -36,5 +37,20 @@ final class ScriptedSeal: Seal {
         if let error { throw error }
         return SealedPin(
             key: Data(serial.text.utf8), encapsulatedKey: Data(), ciphertext: pin.withBytes { Data($0.map { ~$0 }) })
+    }
+}
+
+/// A sheet whose user agrees, unless `end` says how else the request ends. It keeps each request.
+final class ScriptedSheet: Sheet {
+    private(set) var requests: [ReleaseRequest] = []
+    private(set) var released: [SecretBytes] = []
+    var end: Release?
+
+    func release(_ request: ReleaseRequest) -> Release {
+        requests.append(request)
+        if let end { return end }
+        let pin = SecretBytes(copying: request.sealed.ciphertext.map { ~$0 })
+        released.append(pin)
+        return .released(pin)
     }
 }

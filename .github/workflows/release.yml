@@ -35,7 +35,7 @@ jobs:
               exit 1
           }
 
-  # ci.yml's lint and tests, on the tag's commit.
+  # Every job of ci.yml, on the tag's commit.
   ci:
     needs: check
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository] actionlint rejects $/

@@ -2,7 +2,7 @@ name: ci
 
 # Every pull request, whatever its base, since pull requests are stacked, each on the one below it.
 # On main, each pull request's merge. release.yml calls it on a tag, where the event is the push.
-# No ready_for_review: a run that skips both jobs would pass the ruleset's checks on a head that
+# No ready_for_review: a run that skips the jobs would pass the ruleset's checks on a head that
 # failed them.
 on:
   pull_request:
@@ -19,9 +19,9 @@ concurrency:
 
 permissions: {}
 
-# The runner and the Xcode are pinned: a new macOS or Xcode would change the findings and the
+# The Mac's runner and the Xcode are pinned: a new macOS or Xcode would change the findings and the
 # binary with no commit. DEVELOPER_DIR names the Xcode of the compiler and of the sourcekitd that
-# SwiftLint loads. A bump changes it here and in release.yml.
+# SwiftLint loads, and means nothing on Linux. A bump changes it here and in release.yml.
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.6.app
 
@@ -47,10 +47,27 @@ jobs:
           # zizmor's online audits, which look the actions up on GitHub, need a token.
           GH_TOKEN: ${{ github.token }}
 
-  # make test, the package's tests, a check of its own, as it is no gate of make lint.
+  # make test, the tests of the library and of the built program, a check of its own, as it is no
+  # gate of make lint.
   tests:
     runs-on: macos-26
     timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: make test
+        run: make test
+
+  # make test on the library alone, which Foundation must be enough for. A Mac has AppKit for any
+  # target, so this job alone fails on a library that imports it. The Swift is the runner image's
+  # own, unpinned, as it builds no release.
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:

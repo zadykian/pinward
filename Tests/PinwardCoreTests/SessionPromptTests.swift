@@ -4,24 +4,19 @@ import Testing
 
 /// The exchanges in which gpg's agent asks for a dialog.
 @MainActor @Suite struct SessionPromptTests {
-    // What GnuPG 2.5.24 sends for an OpenPGP card's PIN, from the labels on.
-    private let card = [
-        "OPTION default-ok=_OK",
-        "OPTION default-cancel=_Cancel",
-        "OPTION default-prompt=PIN:",
-        "GETINFO flavor",
-        "SETKEYINFO --clear",
-        "SETDESC Please unlock the card%0A%0A\u{1E}Number\u{1F}: 12 345 678%0AHolder\u{1F}: Ann Example",
-        "SETPROMPT PIN",
-    ]
+    private let scripts: ScriptedVault
+
+    init() throws {
+        scripts = try ScriptedVault()
+    }
 
     @Test func aCardsPromptShowsItsBlockAsLines() {
         let dialog = ScriptedDialog([.entered(SecretBytes("123456"))])
-        #expect(replies(dialog, card + ["GETPIN"]).last == "D 123456\nOK\n")
+        #expect(replies(dialog, AgentLines.card() + ["GETPIN"]).last == "D 123456\nOK\n")
         #expect(
             dialog.prompts == [
                 Prompt(
-                    question: .entry(Entry(label: "PIN")),
+                    question: .entry(Entry(label: "PIN", offersKeeping: true)),
                     description: "Please unlock the card\n\nNumber: 12 345 678\nHolder: Ann Example",
                     accept: ButtonLabel("_OK"), cancel: ButtonLabel("_Cancel"), timeout: 60),
             ])
@@ -133,7 +128,7 @@ import Testing
     @Test func aResetClearsTheTextsAndKeepsTheOptions() {
         let dialog = ScriptedDialog([.confirmed])
         let texts = ["SETDESC a", "SETERROR b", "SETOK c", "SETNOTOK d", "SETCANCEL e"]
-        _ = replies(dialog, card + ["SETTIMEOUT 5"] + texts + ["RESET", "CONFIRM"])
+        _ = replies(dialog, AgentLines.card() + ["SETTIMEOUT 5"] + texts + ["RESET", "CONFIRM"])
         #expect(
             dialog.prompts == [
                 Prompt(
@@ -143,7 +138,7 @@ import Testing
     }
 
     private func replies(_ dialog: ScriptedDialog, _ lines: [String]) -> [String?] {
-        let session = Session(dialog: dialog)
+        let session = Session(dialog: dialog, vault: scripts.vault)
         return lines.map { session.reply(to: Array($0.utf8)).text }
     }
 }

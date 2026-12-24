@@ -73,10 +73,8 @@ import Testing
 
     @Test func aTypedCharacterIsTold() {
         let panel = panel(.entry(Entry(label: "PIN")))
-        panel.window.makeFirstResponder(panel.entryField)
         #expect(record.typed == 0)
-        let editor = panel.entryField.currentEditor() as? NSTextView
-        editor?.insertText("1", replacementRange: NSRange(location: NSNotFound, length: 0))
+        panel.type("1")
         #expect(record.typed == 1)
         #expect(panel.entryField.stringValue == "1")
     }
@@ -126,5 +124,14 @@ import Testing
     /// Tells the panel that it has the keyboard, as the window server would.
     private func becomeKey(_ panel: PromptPanel) {
         panel.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification, object: panel.window))
+    }
+}
+
+extension PromptPanel {
+    /// Types `text` into the first field, as the keyboard would.
+    func type(_ text: String) {
+        window.makeFirstResponder(entryField)
+        let editor = entryField.currentEditor() as? NSTextView
+        editor?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
     }
 }

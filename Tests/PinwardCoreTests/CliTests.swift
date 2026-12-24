@@ -4,19 +4,32 @@ import Testing
 
 @Suite struct CliTests {
     @Test func versionPrintsTheVersionAndExitsZero() {
-        #expect(Cli.run(["--version"]) == Outcome(status: .success, output: "pinward \(Version.current)\n"))
+        let outcome = Outcome(status: .success, output: "pinward \(Version.current)\n")
+        #expect(Cli.call(["--version"]) == .finished(outcome))
     }
 
-    // gpg's agent starts a pinentry with no argument or with `--display VALUE`, so no test holds
-    // either among the wrong calls.
+    @Test(arguments: [[], ["--display", ":0"], ["--display", ""]])
+    func theAgentsCallsServeTheProtocol(arguments: [String]) {
+        #expect(Cli.call(arguments) == .serve)
+    }
+
     @Test(arguments: [
         ["--help"],
         ["extra"],
         ["--version", "extra"],
         ["extra", "--version"],
+        ["--display"],
+        ["--display", ":0", "extra"],
     ])
     func anyOtherCallExitsTwoWithTheUsage(arguments: [String]) {
-        #expect(Cli.run(arguments) == Outcome(status: .usage, errors: "usage: pinward --version\n"))
+        let usage = """
+            usage: pinward [--display VALUE]
+                   pinward --version
+
+            gpg's agent starts pinward by the first form, as its pinentry-program.
+
+            """
+        #expect(Cli.call(arguments) == .finished(Outcome(status: .usage, errors: usage)))
     }
 
     @Test func theStatusesAreZeroOneAndTwo() {

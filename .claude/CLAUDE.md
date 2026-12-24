@@ -1,7 +1,7 @@
 # CLAUDE.md
 
-pinward is a pinentry for a Mac, which gpg's agent starts for one prompt. It will release an
-OpenPGP card's stored PIN by Touch ID.
+pinward is a pinentry for a Mac, which gpg's agent starts for one prompt. It releases an OpenPGP
+card's stored PIN by Touch ID.
 
 ## Commands
 
@@ -39,6 +39,8 @@ swift test --filter NAME   # one test or suite
   comment.
 - No package dependency: a dependency would be one more download to pin.
 - A PIN goes to no log, no error and no test's output.
+- No test opens the Secure Enclave's key or the system's sheet: a runner has neither. A test that
+  starts the program on a card's prompt gives it a home of its own, as `ProgramHome` does.
 - The Mac's runner and the Xcode are pinned in [ci.yml](../.github/workflows/ci.yml). A bump
   changes them there and in the release workflow.
 - `.github/pull_request_template.md` and `.github/ISSUE_TEMPLATE/` are the toolkit's, which its

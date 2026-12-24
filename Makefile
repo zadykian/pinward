@@ -12,14 +12,15 @@ LOG_OPTS =
 lint: swiftlint compile shell vale rumdl actionlint zizmor gitleaks checks
 
 # SwiftLint (.tools/lint/swiftlint.yml) with --strict, which fails a warning too, on the package's
-# files alone: .build holds Swift files that nobody writes here. It loads sourcekitd from the Xcode
-# that DEVELOPER_DIR or xcode-select names.
+# files alone: .build holds Swift files that nobody writes here. On Linux it skips the rule
+# statement_position, which needs sourcekitd, so CI's lint job on a Mac checks that one.
 swiftlint:
 	.tools/run swiftlint lint --strict --quiet --config .tools/lint/swiftlint.yml \
 		Package.swift Sources Tests
 
-# The compiler, with warnings as errors, on the sources and on the tests. -Xswiftc covers the
-# targets alone, so SwiftPM's own warning, as for an unhandled file, fails by its log.
+# The compiler, with warnings as errors, on the sources and on the tests: the library's alone on
+# Linux, where Package.swift leaves the program out. -Xswiftc covers the targets alone, so
+# SwiftPM's own warning, as for an unhandled file, fails by its log.
 compile:
 	@set -e; log=$$(swift build --build-tests -Xswiftc -warnings-as-errors 2>&1) || \
 		{ printf '%s\n' "$$log"; exit 1; }; printf '%s\n' "$$log"; \

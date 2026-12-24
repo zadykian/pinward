@@ -1,13 +1,44 @@
 # pinward
 
 pinward is a pinentry for a Mac: the program that gpg's agent starts to ask for a PIN, a
-passphrase or a confirmation. It will show each prompt in a dialog of its own. Touch ID will
-release an OpenPGP card's stored PIN, so that a card session needs no typed one.
+passphrase or a confirmation. It shows each prompt in a dialog of its own. Touch ID will release
+an OpenPGP card's stored PIN, so that a card session needs no typed one.
 
 ## Status
 
-In development. The program prints its version and does nothing else yet:
-[the issues](https://github.com/zadykian/pinward/issues) hold the plan.
+In development. Each PIN is typed yet: [the issues](https://github.com/zadykian/pinward/issues)
+hold the plan for the stored one.
+
+## Use
+
+1. Install pinward ([Releases](#releases)), or build it.
+2. Name its absolute path in `~/.gnupg/gpg-agent.conf`:
+
+   ```text
+   pinentry-program /path/to/pinward
+   ```
+
+3. Run `gpgconf --reload gpg-agent`. The next prompt opens in pinward's dialog.
+
+## Limits
+
+- A dialog that nobody answers closes after 60 seconds, or after the agent's `pinentry-timeout`.
+  The first typed character stops that clock. A dialog left half typed stays open, and holds up
+  each later login and signature by the card.
+- pinward has no terminal mode: its dialog opens in the session of gpg's agent. Where the user's
+  login at the Mac started the agent, a `gpg` in an ssh session opens the dialog on the Mac's
+  screen.
+- Under an agent that an ssh session started, each prompt fails, one asked at the Mac's screen too.
+  gpg says "No pinentry", ssh says "agent refused operation", and the system's log has the reason:
+
+  ```sh
+  log show --last 5m --predicate 'subsystem == "pinward"'
+  ```
+
+  `gpgconf --kill gpg-agent` ends that agent. The next `gpg` run at the Mac's screen starts another.
+- Nothing on the screen says that a security key waits for a touch: watch its light.
+- pinward wipes its own copy of a PIN after the answer. The system's text field may leave one in
+  the program's memory until the program ends, which is with the prompt.
 
 ## Build and test
 

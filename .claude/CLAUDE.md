@@ -15,6 +15,7 @@ swift test --filter NAME   # one test or suite
 - On Linux the compiler and the tests cover the library alone. SwiftLint reads the program and its
   tests there too, but skips `statement_position`. CI's `lint` and `tests` jobs check the rest on a
   Mac.
+- On a Mac the tests open the program's dialogs on the screen, for a second or two each.
 - A green run on a Mac proves nothing for Linux: a Mac gives AppKit to the library too. CI's `linux`
   job fails on that.
 

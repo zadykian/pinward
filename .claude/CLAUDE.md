@@ -27,7 +27,8 @@ swift test --filter NAME   # one test or suite
 - What needs AppKit, LocalAuthentication, CryptoKit or Security goes in the program,
   `Sources/pinward`, thin over the library. `Package.swift` leaves it out on Linux, so no source
   file needs `#if os(macOS)`.
-- A test that starts the built program goes in `Tests/pinwardTests`, which a Mac alone runs.
+- A test that starts the built program goes in `Tests/pinwardTests`, which a Mac alone runs. One that
+  waits in the application's loop goes in the suite `WaitTests` there, whose tests run one at a time.
 
 ## Hard rules
 

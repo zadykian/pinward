@@ -5,7 +5,7 @@ import PinwardCore
 
 /// Releases a stored PIN by the system's own sheet, which takes a finger, an Apple Watch or the
 /// Mac's login password.
-@MainActor final class SystemSheet: Sheet {
+@MainActor final class SystemSheet {
     func release(_ request: ReleaseRequest) -> Release {
         guard WindowSession.isPresent() else { return .noWindowSession }
         let context = LAContext()

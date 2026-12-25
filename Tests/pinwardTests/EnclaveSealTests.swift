@@ -8,7 +8,7 @@ import Testing
 
 /// The seal without an enclave, which no runner of CI's has: its cipher on a key in memory, and the
 /// access that its keys get.
-@Suite struct EnclaveSealTests {
+@MainActor @Suite struct EnclaveSealTests {
     private let key = P256.KeyAgreement.PrivateKey()
     private let serial: CardSerial
     private let other: CardSerial

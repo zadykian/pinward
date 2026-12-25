@@ -15,15 +15,15 @@ import Testing
         #expect(process(.entered(SecretBytes("123456"), keep: true)).replies == ["D 123456\nOK\n"])
         #expect(process().replies == ["D 123456\nOK\n"])
         // Wiped once it is answered.
-        #expect(scripts.sheet.released.map(\.count) == [0])
+        #expect(scripts.seal.released.map(\.count) == [0])
     }
 
     @Test func theAgentsClientAndWaitReachTheSheet() {
         scripts.keep("123456")
         _ = process()
         _ = process(lines: AgentLines.card() + ["SETTIMEOUT 5"])
-        #expect(scripts.sheet.requests.map(\.client) == [4711, 4711])
-        #expect(scripts.sheet.requests.map(\.timeout) == [60, 5])
+        #expect(scripts.seal.requests.map(\.client) == [4711, 4711])
+        #expect(scripts.seal.requests.map(\.timeout) == [60, 5])
     }
 
     @Test(arguments: [
@@ -38,7 +38,7 @@ import Testing
         let process = process(lines: AgentLines.card(firstLine), .entered(SecretBytes("typed"), keep: true))
         #expect(process.replies == ["D typed\nOK\n"])
         #expect(process.offers == [false])
-        #expect(scripts.sheet.requests.isEmpty)
+        #expect(scripts.seal.requests.isEmpty)
         #expect(scripts.hasPin())
     }
 
@@ -46,7 +46,7 @@ import Testing
         scripts.keep("123456")
         let lines = AgentLines.card() + ["SETREPEAT Repeat:"]
         #expect(process(lines: lines, .entered(SecretBytes("abc"))).replies == ["S PIN_REPEATED\nD abc\nOK\n"])
-        #expect(scripts.sheet.requests.isEmpty)
+        #expect(scripts.seal.requests.isEmpty)
     }
 
     // GnuPG 2.5.25 holds a check of the PIN inside one process, switched off yet.
@@ -57,7 +57,7 @@ import Testing
         #expect(process.replies == ["D 123456\nOK\n", "D 654321\nOK\n"])
         #expect(process.offers == [true])
         #expect(process.errors == ["Bad PIN (try 2 of 3)"])
-        #expect(scripts.sheet.requests.count == 1)
+        #expect(scripts.seal.requests.count == 1)
         #expect(self.process().replies == ["D 654321\nOK\n"])
     }
 
@@ -72,7 +72,7 @@ import Testing
         let again = process(lines: AgentLines.card() + ["GETPIN"], .entered(SecretBytes("654321"), keep: true))
         #expect(again.replies == ["D 123456\nOK\n", "D 654321\nOK\n"])
         #expect(again.offers == [false])
-        #expect(scripts.sheet.requests.count == 1)
+        #expect(scripts.seal.requests.count == 1)
         #expect(process().replies == ["D 123456\nOK\n"])
     }
 
@@ -81,13 +81,13 @@ import Testing
         let lines = ["GETPIN"] + AgentLines.card()
         let process = process(lines: lines, .entered(SecretBytes("a")), .entered(SecretBytes("b")))
         #expect(process.replies == ["D a\nOK\n", "D b\nOK\n"])
-        #expect(scripts.sheet.requests.isEmpty)
+        #expect(scripts.seal.requests.isEmpty)
     }
 
     @Test func anInterruptedSheetEndsTheProgram() {
         scripts.keep("123456")
         for (end, ends) in [(.interrupted, true), (.canceled, false)] as [(Release, Bool)] {
-            scripts.sheet.end = end
+            scripts.seal.end = end
             let session = Session(dialog: ScriptedDialog([]), vault: scripts.vault)
             for line in AgentLines.card() { _ = session.reply(to: Array(line.utf8)) }
             let reply = session.reply(to: Array("GETPIN".utf8))

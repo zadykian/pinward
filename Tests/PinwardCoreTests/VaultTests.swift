@@ -20,13 +20,13 @@ import Testing
         let first = answer(.entered(SecretBytes("123456"), keep: true))
         #expect(first.pin == "123456")
         #expect(first.offers == [true])
-        #expect(scripts.sheet.requests.isEmpty)
+        #expect(scripts.seal.requests.isEmpty)
         #expect(scripts.hasPin())
 
         let second = answer()
         #expect(second.pin == "123456")
         #expect(second.offers.isEmpty)
-        #expect(scripts.sheet.requests.map(\.serial) == [serial])
+        #expect(scripts.seal.requests.map(\.serial) == [serial])
         #expect(scripts.hasPin())
     }
 
@@ -63,7 +63,7 @@ import Testing
         #expect("\(refused.answer)" == "canceled")
         #expect(refused.offers == [true])
         #expect(!scripts.hasPin())
-        #expect(scripts.sheet.requests.isEmpty)
+        #expect(scripts.seal.requests.isEmpty)
     }
 
     // Root passes over a directory's mode, so its deletion would not fail.
@@ -75,7 +75,7 @@ import Testing
         let refused = answer(isRefused: true, .entered(SecretBytes("654321"), keep: true))
         #expect(refused.pin == "654321")
         #expect(refused.offers == [false])
-        #expect(scripts.sheet.requests.isEmpty)
+        #expect(scripts.seal.requests.isEmpty)
         #expect(scripts.reports.count == 1)
         #expect(scripts.hasPin())
     }
@@ -85,14 +85,14 @@ import Testing
         let later = answer(isFirst: false, .entered(SecretBytes("654321"), keep: true))
         #expect(later.pin == "654321")
         #expect(later.offers == [false])
-        #expect(scripts.sheet.requests.isEmpty)
+        #expect(scripts.seal.requests.isEmpty)
         #expect(answer().pin == "123456")
     }
 
     @Test func aSheetsEndIsTheAnswerAndKeepsThePin() {
         scripts.keep("123456")
         for end in [Release.canceled, .interrupted, .timedOut, .noWindowSession] {
-            scripts.sheet.end = end
+            scripts.seal.end = end
             #expect("\(answer().answer)" == "\(end)")
         }
         #expect(scripts.hasPin())
@@ -100,24 +100,24 @@ import Testing
 
     @Test func aKeyThatDoesNotOpenLeadsToTheTypedDialog() {
         scripts.keep("123456")
-        scripts.sheet.end = .failed("no such key.")
+        scripts.seal.end = .failed("no such key.")
         let typed = answer(.entered(SecretBytes("654321"), keep: true))
         #expect(typed.pin == "654321")
         #expect(typed.offers == [false])
         #expect(typed.errors == ["The stored PIN does not open: no such key.\nRun `pinward forget` to delete it."])
-        scripts.sheet.end = nil
+        scripts.seal.end = nil
         #expect(answer().pin == "123456")
     }
 
     // The stored PIN is sound, so the text names no `pinward forget`.
     @Test func aSheetThatFailsLeadsToTheTypedDialog() {
         scripts.keep("123456")
-        scripts.sheet.end = .sheetFailed("Biometry is locked out.")
+        scripts.seal.end = .sheetFailed("Biometry is locked out.")
         let typed = answer(.entered(SecretBytes("654321"), keep: true))
         #expect(typed.pin == "654321")
         #expect(typed.offers == [false])
         #expect(typed.errors == ["The system did not release the stored PIN: Biometry is locked out."])
-        scripts.sheet.end = nil
+        scripts.seal.end = nil
         #expect(answer().pin == "123456")
     }
 
@@ -127,7 +127,7 @@ import Testing
         #expect(typed.pin == "654321")
         #expect(typed.offers == [false])
         #expect(typed.errors.first??.hasSuffix("\nRun `pinward forget` to delete it.") == true)
-        #expect(scripts.sheet.requests.isEmpty)
+        #expect(scripts.seal.requests.isEmpty)
         #expect(scripts.hasPin())
     }
 

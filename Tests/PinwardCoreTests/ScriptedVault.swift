@@ -2,14 +2,13 @@ import Foundation
 
 @testable import PinwardCore
 
-/// A vault in a home of its own, with a seal and a sheet that need no Mac.
+/// A vault in a home of its own, with a seal that needs no Mac.
 @MainActor final class ScriptedVault {
     let home: TemporaryHome
-    let sheet = ScriptedSheet()
     let seal = ScriptedSeal()
     private(set) var reports: [String] = []
     var vault: Vault {
-        Vault(store: home.store, seal: seal, sheet: sheet) { report in
+        Vault(store: home.store, seal: seal) { report in
             MainActor.assumeIsolated { self.reports.append(report) }
         }
     }
@@ -37,22 +36,21 @@ import Foundation
     }
 }
 
-/// A seal that turns each byte over, and binds the serial by its name.
+/// A seal that turns each byte over, and binds the serial by its name. Its user agrees, unless `end`
+/// says how else a request ends.
 final class ScriptedSeal: Seal {
+    /// Why it seals nothing.
     var error: (any Error)?
+    var end: Release?
+    /// What the user was asked.
+    private(set) var requests: [ReleaseRequest] = []
+    private(set) var released: [SecretBytes] = []
 
     func seal(_ pin: SecretBytes, of serial: CardSerial) throws -> SealedPin {
         if let error { throw error }
         return SealedPin(
             key: Data(serial.text.utf8), encapsulatedKey: Data(), ciphertext: pin.withBytes { Data($0.map { ~$0 }) })
     }
-}
-
-/// A sheet whose user agrees, unless `end` says how else the request ends. It keeps each request.
-final class ScriptedSheet: Sheet {
-    private(set) var requests: [ReleaseRequest] = []
-    private(set) var released: [SecretBytes] = []
-    var end: Release?
 
     func release(_ request: ReleaseRequest) -> Release {
         requests.append(request)

@@ -2,15 +2,13 @@
 @MainActor package struct Vault {
     private let store: PinStore
     private let seal: any Seal
-    private let sheet: any Sheet
     private let report: (String) -> Void
 
     /// `report` takes why a PIN could not be kept or deleted: the dialog is closed by then, and gpg's
     /// agent takes no such text.
-    package init(store: PinStore, seal: any Seal, sheet: any Sheet, report: @escaping (String) -> Void) {
+    package init(store: PinStore, seal: any Seal, report: @escaping (String) -> Void) {
         self.store = store
         self.seal = seal
-        self.sheet = sheet
         self.report = report
     }
 
@@ -56,7 +54,7 @@
 
     /// Asks for the stored PIN by the sheet, or lets the user type where the sheet or the key fails.
     private func release(_ request: ReleaseRequest, orAsk prompt: Prompt, by dialog: any Dialog) -> Answer {
-        switch sheet.release(request) {
+        switch seal.release(request) {
         case .released(let pin): .entered(pin)
         case .canceled: .canceled
         case .interrupted: .interrupted

@@ -3,8 +3,8 @@ import Foundation
 import PinwardCore
 import Security
 
-/// Seals to a key of this Mac's Secure Enclave, through CryptoKit. The key is no keychain item, which
-/// would ask for a password when a rebuilt pinward reads it.
+/// Seals to a key of this Mac's Secure Enclave, through CryptoKit, and releases by the system's sheet.
+/// The key is no keychain item, which would ask for a password when a rebuilt pinward reads it.
 struct EnclaveSeal: Seal {
     /// Who may use the key, fixed at its creation: a finger, an Apple Watch or the Mac's login
     /// password, on this Mac alone. `userPresence` would name no watch. A test holds the flags, as an
@@ -27,5 +27,9 @@ struct EnclaveSeal: Seal {
     func seal(_ pin: SecretBytes, of serial: CardSerial) throws -> SealedPin {
         let key = try SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: Self.accessControl())
         return try PinCipher.seal(pin, of: serial, to: key.publicKey, restoredBy: key.dataRepresentation)
+    }
+
+    func release(_ request: ReleaseRequest) -> Release {
+        SystemSheet().release(request)
     }
 }

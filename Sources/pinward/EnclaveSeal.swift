@@ -3,15 +3,17 @@ import Foundation
 import LocalAuthentication
 import PinwardCore
 
-/// Seals each PIN to a new key of `keys`, and opens it once the user agrees to the key's use.
+/// Seals each PIN by HPKE to a new key of `keys`, and opens it once the user agrees to the key's use.
 struct EnclaveSeal<Keys: KeyHolder>: Seal {
     let keys: Keys
 
     /// Uses the key's public half alone, so the user is asked for nothing.
     func seal(_ pin: SecretBytes, of serial: CardSerial) throws -> Data {
         let key = try keys.newKey()
+        var sender = try HPKE.Sender(recipientKey: key.publicKey, ciphersuite: suite, info: info(serial))
+        let ciphertext = try pin.withBytes { try sender.seal($0) }
         return try JSONEncoder().encode(
-            PinCipher.seal(pin, of: serial, to: key.publicKey, restoredBy: key.restoredBy))
+            SealedPin(key: key.restoredBy, encapsulatedKey: sender.encapsulatedKey, ciphertext: ciphertext))
     }
 
     func release(_ request: ReleaseRequest) -> Release {
@@ -45,9 +47,29 @@ struct EnclaveSeal<Keys: KeyHolder>: Seal {
     }
 }
 
+/// What the store holds for a card, as JSON.
+private struct SealedPin: Codable {
+    /// What restores the key in its holder, and nowhere else.
+    var key: Data
+    /// What HPKE hands to the key's holder, to derive the secret that opens `ciphertext`.
+    var encapsulatedKey: Data
+    var ciphertext: Data
+}
+
+private let suite = HPKE.Ciphersuite.P256_SHA256_AES_GCM_256
+
+/// What HPKE binds to a PIN, so that it opens for its own card alone.
+private func info(_ serial: CardSerial) -> Data {
+    Data("pinward card \(serial.text)".utf8)
+}
+
 /// Opens the PIN off the main thread, where a key that still asks would stop the clock and SIGINT.
 @concurrent private func open(
     _ sealed: SealedPin, of serial: CardSerial, by key: some HPKEDiffieHellmanPrivateKey
 ) async throws -> sending SecretBytes {
-    try PinCipher.open(sealed, of: serial, by: key)
+    var recipient = try HPKE.Recipient(
+        privateKey: key, ciphersuite: suite, info: info(serial), encapsulatedKey: sealed.encapsulatedKey)
+    var opened = try recipient.open(sealed.ciphertext)
+    defer { opened.resetBytes(in: opened.startIndex..<opened.endIndex) }
+    return SecretBytes(copying: opened)
 }

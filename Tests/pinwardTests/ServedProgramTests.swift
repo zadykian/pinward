@@ -58,7 +58,7 @@ import Testing
         agent.send("GETPIN")
         try #require(agent.waits(forAWindow: true))
         #expect(agent.reply() == ["ERR 83886142 nobody answered in time"])
-        #expect(home.holdsPin)
+        #expect(try home.holdsPin)
     }
 
     @Test func remainingAttemptsDeleteAStoredPinOnDisk() throws {
@@ -68,7 +68,7 @@ import Testing
         for line in card(after: "%0A%0ARemaining attempts: 2") { #expect(agent.ask(line).last == "OK") }
         agent.send("GETPIN")
         try #require(agent.waits(forAWindow: true))
-        #expect(!home.holdsPin)
+        #expect(try !home.holdsPin)
         kill(agent.program.process.processIdentifier, SIGINT)
         #expect(agent.reply() == ["ERR 83886179 canceled"])
     }

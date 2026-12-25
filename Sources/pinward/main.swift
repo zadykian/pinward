@@ -6,7 +6,7 @@ let store = PinStore(home: home ?? FileManager.default.homeDirectoryForCurrentUs
 
 switch Cli.call(Array(CommandLine.arguments.dropFirst())) {
 case .serve:
-    let vault = Vault(store: store, seal: EnclaveSeal(), sheet: SystemSheet(), report: SystemLog.report)
+    let vault = Vault(store: store, seal: EnclaveSeal(), report: SystemLog.report)
     Session(dialog: PanelDialog(), vault: vault).serve(LineChannel(input: STDIN_FILENO, output: STDOUT_FILENO))
 case .forget: finish(Cli.forget(store))
 case .finished(let outcome): finish(outcome)

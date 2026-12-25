@@ -22,8 +22,8 @@ swift test --filter NAME   # one test or suite
 ## Where a new file goes
 
 - A rule that a test can hold goes in the library, `Sources/PinwardCore`: the command line, the
-  protocol, the match and the store. It imports Foundation alone, and takes the dialog, the seal
-  and the sheet as values, so that a test gives its own.
+  protocol, the match and the store. It imports Foundation alone, and takes the dialog and the
+  seal as values, so that a test gives its own.
 - What needs AppKit, LocalAuthentication, CryptoKit or Security goes in the program,
   `Sources/pinward`, thin over the library. `Package.swift` leaves it out on Linux, so no source
   file needs `#if os(macOS)`.

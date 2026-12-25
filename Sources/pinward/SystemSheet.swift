@@ -5,7 +5,7 @@ import PinwardCore
 
 /// Releases a stored PIN by the system's own sheet, which takes a finger, an Apple Watch or the
 /// Mac's login password.
-@MainActor final class SystemSheet: Sheet {
+@MainActor final class SystemSheet {
     func release(_ request: ReleaseRequest) -> Release {
         guard WindowSession.isPresent() else { return .noWindowSession }
         let context = LAContext()
@@ -28,13 +28,13 @@ import PinwardCore
 
     private static func open(_ request: ReleaseRequest, _ context: LAContext) async -> Release {
         do {
-            let key = request.sealed.key
+            let sealed = try JSONDecoder().decode(SealedPin.self, from: request.sealed)
             // A key of another Mac fails here, before the user gives a finger for it.
-            _ = try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: key)
+            _ = try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: sealed.key)
             try await ask(request, context)
             let released = try SecureEnclave.P256.KeyAgreement.PrivateKey(
-                dataRepresentation: key, authenticationContext: context)
-            return .released(try await open(request.sealed, of: request.serial, by: released))
+                dataRepresentation: sealed.key, authenticationContext: context)
+            return .released(try await open(sealed, of: request.serial, by: released))
         } catch {
             return end(error)
         }

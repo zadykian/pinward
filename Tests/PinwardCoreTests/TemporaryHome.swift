@@ -34,9 +34,9 @@ final class TemporaryHome {
         try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: directory.path)
     }
 
-    /// Puts `text` where the PIN of the card `serial` would be.
-    func write(_ text: String, for serial: String) throws {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try Data(text.utf8).write(to: directory.appending(component: "\(serial).json"))
+    /// Puts a directory where the PIN of the card `serial` would be, which no read opens as a file.
+    func block(_ serial: String) throws {
+        try FileManager.default.createDirectory(
+            at: directory.appending(component: "\(serial).json"), withIntermediateDirectories: true)
     }
 }

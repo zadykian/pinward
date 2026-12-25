@@ -21,7 +21,15 @@ import Foundation
     /// Stores `pin` as an earlier process did.
     func keep(_ pin: String, for serial: String = "12 345 678") {
         guard let serial = CardSerial(serial) else { return }
-        vault.keep(SecretBytes(pin), of: serial)
+        let dialog = ScriptedDialog([.entered(SecretBytes(pin), keep: true)])
+        _ = answer(CardPrompt(serial: serial, isRefused: false), by: dialog)
+    }
+
+    /// Answers the prompt of `card` by the vault, with a user who works `dialog`.
+    func answer(_ card: CardPrompt, isFirst: Bool = true, by dialog: ScriptedDialog) -> Answer {
+        let prompt = Prompt(
+            question: .entry(Entry(label: "PIN")), description: "", accept: ButtonLabel("OK"), timeout: 60)
+        return vault.answer(to: prompt, of: card, client: 4711, isFirst: isFirst, by: dialog)
     }
 
     func hasPin(for serial: String = "12 345 678") -> Bool {

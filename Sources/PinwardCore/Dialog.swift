@@ -4,16 +4,20 @@
     func answer(to prompt: Prompt) -> Answer
 }
 
-/// How a dialog ended.
+/// How a prompt ended: by its dialog, or by the sheet that releases a stored PIN.
 package enum Answer {
-    /// What the user typed, which the caller wipes, and whether to keep it on this Mac.
+    /// What the user typed, and whether to keep it on this Mac, or the stored PIN that the user
+    /// released. The caller wipes it.
     case entered(SecretBytes, keep: Bool = false)
     case confirmed
     /// The button of `SETNOTOK`.
     case refused
-    /// The cancel button, or gpg's agent, by SIGINT.
+    /// The cancel button, or gpg's agent, by SIGINT to a dialog. The exchange goes on.
     case canceled
+    /// gpg's agent sent SIGINT to the sheet, as its client is gone. The exchange ends, and no dialog
+    /// gives this answer.
+    case interrupted
     case timedOut
-    /// No dialog showed, as the program runs outside a window session.
+    /// Nothing showed, as the program runs outside a window session.
     case noWindowSession
 }

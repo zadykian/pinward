@@ -113,55 +113,14 @@ import Foundation
         let label = Self.first(texts.prompt, options["default-prompt"]) ?? "PIN:"
         let isFirst = !hasAskedForEntry
         hasAskedForEntry = true
-        let entry = Entry(label: label, repeated: repeated)
-        let card = CardPrompt(label: texts.prompt, description: texts.description, keyInfo: texts.keyInfo)
-        guard let card, repeated == nil else { return ask(.entry(entry)) }
-        return askForPin(entry, of: card, isFirst: isFirst)
-    }
-
-    /// Answers a card's prompt with its stored PIN, or lets the user type it. A stored PIN goes out
-    /// once a process: the agent of a later GnuPG may ask again where the card has refused one.
-    private func askForPin(_ entry: Entry, of card: CardPrompt, isFirst: Bool) -> Reply {
-        let isRefused = card.hasRemainingAttempts || texts.error != nil
-        if isRefused { vault.delete(card.serial) }
-        do {
-            guard let sealed = try vault.store.pin(of: card.serial) else {
-                var entry = entry
-                entry.offersKeeping = true
-                return ask(.entry(entry), card: card.serial)
-            }
-            // A refused PIN is here only where its deletion failed.
-            guard isFirst, !isRefused else { return ask(.entry(entry)) }
-            return release(sealed, of: card.serial, orAsk: entry)
-        } catch {
-            return askPastUnopened(entry, error.localizedDescription)
+        let prompt = prompt(.entry(Entry(label: label, repeated: repeated)))
+        let card = CardPrompt(
+            label: texts.prompt, description: texts.description, keyInfo: texts.keyInfo, error: texts.error)
+        // A new passphrase is no card's PIN, whatever its text.
+        guard let card, repeated == nil else {
+            return reply(to: dialog.answer(to: prompt), repeated: repeated != nil)
         }
-    }
-
-    /// Answers with the stored PIN by the sheet, or lets the user type `entry` where the sheet or
-    /// the key fails.
-    private func release(_ sealed: SealedPin, of serial: CardSerial, orAsk entry: Entry) -> Reply {
-        let request = ReleaseRequest(serial: serial, sealed: sealed, client: client, timeout: timeout)
-        switch vault.sheet.release(request) {
-        case .released(let pin):
-            defer { pin.wipe() }
-            return Reply(entry: pin, repeated: false)
-        case .canceled: return .refused(.canceled)
-        // The agent's client is gone, so the program ends too.
-        case .interrupted: return .refused(.canceled, ends: true)
-        case .timedOut: return .refused(.timeout)
-        case .noWindowSession: return .refused(.noPinentry)
-        case .sheetFailed(let reason):
-            texts.error = "The system did not release the stored PIN: \(reason)"
-            return ask(.entry(entry))
-        case .failed(let reason): return askPastUnopened(entry, reason)
-        }
-    }
-
-    /// Lets the user type a PIN whose stored copy does not open.
-    private func askPastUnopened(_ entry: Entry, _ reason: String) -> Reply {
-        texts.error = "The stored PIN does not open: \(reason)\nRun `pinward forget` to delete it."
-        return ask(.entry(entry))
+        return reply(to: vault.answer(to: prompt, of: card, client: client, isFirst: isFirst, by: dialog))
     }
 
     /// The process that asked the agent, from its option `owner=PID/UID HOST`.
@@ -174,19 +133,22 @@ import Foundation
         ask(words.contains("--one-button") ? .notice : .confirmation(acceptHasFocus: words.contains("--focus=ok")))
     }
 
-    /// Shows the dialog. An entry that the user keeps is stored as the PIN of `card` before the
-    /// answer, as the agent may start its next pinentry right after it.
-    private func ask(_ question: Prompt.Question, card: CardSerial? = nil) -> Reply {
-        let answer = dialog.answer(to: prompt(question))
+    private func ask(_ question: Prompt.Question) -> Reply {
+        reply(to: dialog.answer(to: prompt(question)))
+    }
+
+    /// The lines for a prompt's end. Its entry is wiped once they hold it, and the agent's error is
+    /// dropped, as it shows once.
+    private func reply(to answer: Answer, repeated: Bool = false) -> Reply {
         texts.error = nil
         switch answer {
-        case .entered(let entry, let keep):
+        case .entered(let entry, _):
             defer { entry.wipe() }
-            if keep, let card { vault.keep(entry, of: card) }
-            return Reply(entry: entry, repeated: question.isRepeated)
+            return Reply(entry: entry, repeated: repeated)
         case .confirmed: return .ok()
         case .refused: return .refused(.notConfirmed)
         case .canceled: return .refused(.canceled)
+        case .interrupted: return .refused(.canceled, ends: true)
         case .timedOut: return .refused(.timeout)
         case .noWindowSession: return .refused(.noPinentry)
         }

@@ -9,6 +9,12 @@ final class ScriptedDialog: Dialog {
         self.answers = answers
     }
 
+    var errors: [String?] { prompts.map(\.error) }
+    /// Whether each prompt offered to keep the PIN.
+    var offers: [Bool] {
+        prompts.map { if case .entry(let entry) = $0.question { entry.offersKeeping } else { false } }
+    }
+
     func answer(to prompt: Prompt) -> Answer {
         prompts.append(prompt)
         return answers.removeFirst()

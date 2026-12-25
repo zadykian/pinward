@@ -7,7 +7,7 @@ final class TemporaryHome {
     let url = FileManager.default.temporaryDirectory
         .appending(component: "pinward-\(UUID().uuidString)", directoryHint: .isDirectory)
     var store: PinStore { PinStore(home: url) }
-    /// Where the README says that the stored PINs are.
+    /// Where the stored PINs are, written out here alone: a store that moves loses sight of them.
     var directory: URL { url.appending(path: "Library/Application Support/pinward", directoryHint: .isDirectory) }
 
     init() throws {

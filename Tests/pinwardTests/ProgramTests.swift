@@ -17,7 +17,7 @@ import Testing
         let home = try ProgramHome(storing: "a sealed PIN")
         let outcome = Outcome(status: .success, output: "pinward keeps no PIN on this Mac now\n")
         #expect(try run(["forget"], home) == outcome)
-        #expect(!home.holdsPin)
+        #expect(try !home.holdsPin)
     }
 
     /// Runs the program to its end. It reads the output after the end, so the output must fit in a

@@ -1,0 +1,36 @@
+import Foundation
+
+@testable import PinwardCore
+
+/// A user's home for one test, deleted with it.
+final class TemporaryHome {
+    let url = FileManager.default.temporaryDirectory
+        .appending(component: "pinward-\(UUID().uuidString)", directoryHint: .isDirectory)
+    var store: PinStore { PinStore(home: url) }
+    /// Where the README says that the stored PINs are.
+    var directory: URL { url.appending(path: "Library/Application Support/pinward", directoryHint: .isDirectory) }
+
+    init() throws {
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    /// The names of the stored files, or nil where nothing is stored yet.
+    var files: [String]? {
+        try? FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
+    }
+
+    func mode(_ file: URL) throws -> Int? {
+        let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+        return (attributes[.posixPermissions] as? NSNumber)?.intValue
+    }
+
+    /// Puts `text` where the PIN of the card `serial` would be.
+    func write(_ text: String, for serial: String) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: directory.appending(component: "\(serial).json"))
+    }
+}

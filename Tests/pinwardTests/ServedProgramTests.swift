@@ -7,25 +7,10 @@ import Testing
 /// The built program as gpg's agent talks to it, through pipes, with a panel on the screen. One
 /// after another, as the panels would take the keyboard from each other.
 @Suite(.serialized) struct ServedProgramTests {
-    // What GnuPG 2.5.24 sends before each prompt.
-    private let start = [
-        "OPTION no-grab",
-        "OPTION ttytype=xterm-256color",
-        "OPTION lc-ctype=en_US.UTF-8",
-        "OPTION lc-messages=en_US.UTF-8",
-        "OPTION allow-external-password-cache",
-        "OPTION default-ok=_OK",
-        "OPTION default-cancel=_Cancel",
-        "OPTION default-prompt=PIN:",
-        "OPTION touch-file=/tmp/S.gpg-agent",
-        "OPTION owner=501/501 mac.local",
-    ]
-
     @Test(arguments: [[], ["--display", ":0"]])
-    func theProgramSpeaksFirstAndTakesTheOptions(arguments: [String]) throws {
+    func theProgramSpeaksFirstWithAndWithoutADisplay(arguments: [String]) throws {
         let agent = try Agent(arguments)
         #expect(agent.reply() == ["OK"])
-        for line in start { #expect(agent.ask(line) == ["OK"]) }
         #expect(agent.ask("GETINFO flavor") == ["D pinward", "S FEATURES tabbing", "OK"])
         #expect(agent.ask("GETINFO pid") == ["D \(agent.program.process.processIdentifier)", "OK"])
         #expect(agent.ask("BYE") == ["OK"])
@@ -73,9 +58,10 @@ import Testing
         #expect(agent.reply() == ["ERR 83886179 canceled"])
     }
 
-    /// The lines of the prompt for the user PIN of the card that `ProgramHome` stores one for.
+    /// The lines that make the prompt for the user PIN of the card that `ProgramHome` stores one for.
+    /// The tests of the session hold the rest of what gpg's agent sends.
     private func card(after: String = "") -> [String] {
-        start + [
+        [
             "SETTIMEOUT 3",
             "SETKEYINFO --clear",
             "SETDESC Please unlock the card%0A%0A\u{1E}Number\u{1F}: 12 345 678%0AHolder\u{1F}: Ann\(after)",

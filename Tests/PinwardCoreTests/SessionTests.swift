@@ -22,6 +22,8 @@ import Testing
         "OPTION allow-external-password-cache",
         "OPTION allow-emacs-prompt",
         "OPTION default-ok=_OK",
+        "OPTION default-cancel=_Cancel",
+        "OPTION default-prompt=PIN:",
         "OPTION default-cf-visi=Do you really want to make your passphrase visible on the screen?",
         "OPTION invisible-char=*",
         "OPTION touch-file=/Users/me/.gnupg/S.gpg-agent",

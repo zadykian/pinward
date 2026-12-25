@@ -55,7 +55,7 @@
     /// Asks for the stored PIN by the sheet, or lets the user type where the sheet or the key fails.
     private func release(_ request: ReleaseRequest, orAsk prompt: Prompt, by dialog: any Dialog) -> Answer {
         switch seal.release(request) {
-        case .released(let pin): .entered(pin)
+        case .released(let pin): give(pin, orAsk: prompt, by: dialog)
         case .canceled: .canceled
         case .interrupted: .interrupted
         case .timedOut: .timedOut
@@ -66,7 +66,16 @@
         }
     }
 
-    /// Lets the user type the PIN where the stored one was not released, and shows why.
+    /// Answers with a released PIN, or lets the user type where gpg's agent has no room for it: pinward
+    /// v0.1.0 stored a longer one too.
+    private func give(_ pin: SecretBytes, orAsk prompt: Prompt, by dialog: any Dialog) -> Answer {
+        let limit = EntryLimit.cardPin
+        guard !limit.holds(pin) else { return .entered(pin) }
+        pin.wipe()
+        return ask(prompt, by: dialog, past: "The stored PIN is \(limit.excess).\nRun `pinward forget` to delete it.")
+    }
+
+    /// Lets the user type the PIN where the stored one gave no answer, and shows why.
     private func ask(_ prompt: Prompt, by dialog: any Dialog, past failure: String) -> Answer {
         var prompt = prompt
         prompt.error = failure

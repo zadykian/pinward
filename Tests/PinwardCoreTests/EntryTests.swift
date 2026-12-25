@@ -29,13 +29,23 @@ import Testing
         #expect(typedOnce.refusal(of: SecretBytes(pin), repeated: SecretBytes(""), keep: false) == nil)
     }
 
-    // A line holds 1000 bytes, two of them "D ", and a percent sign takes three.
-    @Test(arguments: [("a", 998), ("%", 332)])
-    func anEntryLongerThanOneDataLineIsRefused(character: String, most: Int) {
-        let longest = SecretBytes(String(repeating: character, count: most))
-        let longer = SecretBytes(String(repeating: character, count: most + 1))
-        #expect(typedOnce.refusal(of: longest, repeated: SecretBytes(""), keep: false) == nil)
-        let refusal = typedOnce.refusal(of: longer, repeated: SecretBytes(""), keep: false)
-        #expect(refusal == "This is longer than gpg's agent takes")
+    // gpg's agent counts bytes, and an accented letter has two.
+    @Test(arguments: [
+        (.cardPin, String(repeating: "1", count: 88)), (.cardPin, String(repeating: "ä", count: 44)),
+        (.passphrase, String(repeating: "a", count: 255)), (.passphrase, String(repeating: "%", count: 255)),
+    ] as [(EntryLimit, String)])
+    func anEntryLongerThanTheAgentTakesIsRefused(limit: EntryLimit, longest: String) {
+        let entry = Entry(label: "PIN", limit: limit)
+        for keep in [false, true] {
+            #expect(entry.refusal(of: SecretBytes(longest), repeated: SecretBytes(""), keep: keep) == nil)
+            let refusal = entry.refusal(of: SecretBytes(longest + "1"), repeated: SecretBytes(""), keep: keep)
+            #expect(refusal == "This is longer than the \(limit.rawValue) bytes that pinward sends to gpg's agent")
+        }
+    }
+
+    // The agent refuses a second data line, and a line of the protocol holds 1000 bytes.
+    @Test func theLongestEntryFitsOnOneLine() {
+        let longest = SecretBytes(String(repeating: "%", count: EntryLimit.passphrase.rawValue))
+        #expect("D ".utf8.count + PercentCode.encodedCount(longest) <= 1000)
     }
 }

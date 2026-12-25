@@ -89,6 +89,31 @@ import Testing
         #expect(record.kept == [false])
     }
 
+    @Test func anEntryLongerThanTheAgentTakesShowsWhyAndStaysOpen() {
+        let panel = panel(.entry(Entry(label: "PIN", limit: .cardPin)))
+        becomeKey(panel)
+        panel.entryField.stringValue = String(repeating: "1", count: 89)
+        panel.acceptButton.performClick(nil)
+        #expect(record.answers.isEmpty)
+        #expect(panel.errorLabel.stringValue == "This is longer than the 88 bytes that pinward sends to gpg's agent")
+        #expect(!panel.errorLabel.isHidden)
+        panel.entryField.stringValue = "123456"
+        panel.acceptButton.performClick(nil)
+        #expect(record.entries == ["123456"])
+    }
+
+    @Test func aNewPassphraseThatIsTooLongIsShortenedInTheFirstField() {
+        let repeated = Entry.Repeat(label: "Repeat:", mismatch: "does not match")
+        let panel = panel(.entry(Entry(label: "Passphrase:", repeated: repeated)))
+        becomeKey(panel)
+        panel.window.makeFirstResponder(panel.repeatField)
+        for field in [panel.entryField, panel.repeatField] { field.stringValue = String(repeating: "a", count: 256) }
+        panel.acceptButton.performClick(nil)
+        #expect(record.answers.isEmpty)
+        #expect(panel.entryField.currentEditor() != nil)
+        #expect(panel.repeatField.currentEditor() == nil)
+    }
+
     @Test func aRepeatThatDiffersShowsTheAgentsTextAndStaysOpen() {
         let repeated = Entry.Repeat(label: "Repeat:", mismatch: "does not match")
         let panel = panel(.entry(Entry(label: "Passphrase:", repeated: repeated)))
@@ -102,6 +127,7 @@ import Testing
         #expect(panel.errorLabel.stringValue == "does not match")
         #expect(!panel.errorLabel.isHidden)
         #expect(panel.window.frame.height > height)
+        #expect(panel.repeatField.currentEditor() != nil)
         panel.repeatField.stringValue = "abc"
         panel.acceptButton.performClick(nil)
         #expect(record.entries == ["abc"])

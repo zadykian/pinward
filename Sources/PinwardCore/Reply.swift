@@ -26,8 +26,6 @@ struct Reply {
         }
     }
 
-    /// The bytes that a line of the protocol holds at most, without its end.
-    private static let lineLimit = 1000
     private static let dataMark = "D "
 
     let bytes: SecretBytes
@@ -62,10 +60,5 @@ struct Reply {
             bytes.append("\n".utf8)
         }
         bytes.append("OK\n".utf8)
-    }
-
-    /// Whether one data line can hold `entry`.
-    static func fits(_ entry: SecretBytes) -> Bool {
-        dataMark.utf8.count + PercentCode.encodedCount(entry) <= lineLimit
     }
 }

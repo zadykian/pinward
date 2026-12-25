@@ -28,6 +28,12 @@ final class TemporaryHome {
         return (attributes[.posixPermissions] as? NSNumber)?.intValue
     }
 
+    /// Sets the mode of the directory of the stored PINs. At `0o500` nobody but root stores or deletes
+    /// one there.
+    func setMode(_ mode: Int) throws {
+        try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: directory.path)
+    }
+
     /// Puts `text` where the PIN of the card `serial` would be.
     func write(_ text: String, for serial: String) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

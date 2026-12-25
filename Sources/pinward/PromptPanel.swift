@@ -65,7 +65,7 @@ import QuartzCore
         let keep = entry.offersKeeping && keepBox.state == .on
         if let refusal = entry.refusal(of: typed, repeated: SecretBytes(repeatField.stringValue), keep: keep) {
             showError(refusal)
-            window.makeFirstResponder(entry.repeated == nil ? entryField : repeatField)
+            window.makeFirstResponder(refusal == entry.repeated?.mismatch ? repeatField : entryField)
         } else {
             whenAnswered(.entered(typed, keep: keep))
         }

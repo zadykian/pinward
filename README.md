@@ -65,6 +65,18 @@ that the stored PIN does not open. It deletes each stored PIN.
   ```
 
   `gpgconf --kill gpg-agent` ends that agent. The next `gpg` run at the Mac's screen starts another.
+- The dialog takes 88 bytes for a card's PIN and 255 for a passphrase, by the buffers of gpg's agent.
+  It refuses a longer entry and stays open. An accented letter has two bytes or more.
+- For some prompts the agent takes a passphrase of up to 495 bytes, and pinward cannot tell them from
+  the rest. So it refuses one of 256 or more there too, as for a file that `gpg -c` encrypted with
+  such a passphrase. gpg decrypts that file with no dialog, by the passphrase in a file:
+
+  ```sh
+  gpg --batch --pinentry-mode loopback --passphrase-file FILE -d ENCRYPTED
+  ```
+
+- A program of yours may ask gpg's agent for a passphrase with no cache id, by a label that ends in
+  no colon. pinward takes that prompt for a card's, with its 88 bytes.
 - The card's user PIN alone is kept, sealed to a key of this Mac's Secure Enclave. The Admin PIN, the
   Reset Code, a YubiKey's PIV PINs and each passphrase are typed.
 - A stale stored PIN costs one try and one failed request, on a card that allows 3 tries. The next

@@ -37,12 +37,13 @@ package struct Entry: Equatable {
     package var label: String
     /// The second field's label and the text that says that the two differ, for a new passphrase.
     package var repeated: Repeat?
+    package var limit = EntryLimit.passphrase
     /// Whether the dialog has the checkbox that keeps the PIN on this Mac.
     package var offersKeeping = false
 
     package struct Repeat: Equatable {
         package var label: String
-        var mismatch: String
+        package var mismatch: String
     }
 
     /// Why the dialog refuses what its fields hold and stays open, or nil where it takes `first` as
@@ -50,6 +51,6 @@ package struct Entry: Equatable {
     package func refusal(of first: SecretBytes, repeated second: SecretBytes, keep: Bool) -> String? {
         if let repeated, !first.holdsTheSame(as: second) { return repeated.mismatch }
         if keep, !Vault.canKeep(first) { return "The card takes a PIN of 6 characters or more" }
-        return Reply.fits(first) ? nil : "This is longer than gpg's agent takes"
+        return limit.holds(first) ? nil : "This is \(limit.excess)"
     }
 }

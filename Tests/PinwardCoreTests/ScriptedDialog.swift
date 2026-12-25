@@ -14,6 +14,10 @@ final class ScriptedDialog: Dialog {
     var offers: [Bool] {
         prompts.map { if case .entry(let entry) = $0.question { entry.offersKeeping } else { false } }
     }
+    /// How much each prompt for an entry takes.
+    var limits: [EntryLimit] {
+        prompts.compactMap { if case .entry(let entry) = $0.question { entry.limit } else { nil } }
+    }
 
     func answer(to prompt: Prompt) -> Answer {
         prompts.append(prompt)

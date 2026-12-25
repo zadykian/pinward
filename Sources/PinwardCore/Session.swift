@@ -113,7 +113,8 @@ import Foundation
         let label = Self.first(texts.prompt, options["default-prompt"]) ?? "PIN:"
         let isFirst = !hasAskedForEntry
         hasAskedForEntry = true
-        let prompt = prompt(.entry(Entry(label: label, repeated: repeated)))
+        let limit = EntryLimit(label: texts.prompt, keyInfo: texts.keyInfo)
+        let prompt = prompt(.entry(Entry(label: label, repeated: repeated, limit: limit)))
         let card = CardPrompt(
             label: texts.prompt, description: texts.description, keyInfo: texts.keyInfo, error: texts.error)
         // A new passphrase is no card's PIN, whatever its text.

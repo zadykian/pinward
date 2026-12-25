@@ -16,7 +16,7 @@ import Testing
         #expect(
             dialog.prompts == [
                 Prompt(
-                    question: .entry(Entry(label: "PIN", offersKeeping: true)),
+                    question: .entry(Entry(label: "PIN", limit: .cardPin, offersKeeping: true)),
                     description: "Please unlock the card\n\nNumber: 12 345 678\nHolder: Ann Example",
                     accept: ButtonLabel("_OK"), cancel: ButtonLabel("_Cancel"), timeout: 60),
             ])
@@ -26,6 +26,30 @@ import Testing
         let dialog = ScriptedDialog([.canceled])
         _ = replies(dialog, ["SETDESC Please enter the passphrase%0Acreated 2026-12-24.%0A", "GETPIN"])
         #expect(dialog.prompts.map(\.description) == ["Please enter the passphrase\ncreated 2026-12-24."])
+    }
+
+    @Test(arguments: [
+        // A card's prompts, by the label that the agent gives the PIN, in its own language.
+        (["SETKEYINFO --clear", "SETPROMPT PIN"], .cardPin),
+        (["SETKEYINFO --clear", "SETPROMPT Admin PIN"], .cardPin),
+        (["SETKEYINFO --clear", "SETPROMPT PUK"], .cardPin),
+        (["SETKEYINFO --clear", "SETPROMPT Rückstellcode"], .cardPin),
+        (["SETKEYINFO --clear", "SETPROMPT Admin PIN", "SETREPEAT Repeat:"], .cardPin),
+        // A program's own GET_PASSPHRASE with no cache id sends the lines of a card's prompt.
+        (["SETKEYINFO --clear", "SETPROMPT Password"], .cardPin),
+        // A passphrase of a key, of a new key, and of a program that asks by GET_PASSPHRASE.
+        (["SETKEYINFO n/0123456789ABCDEF", "SETPROMPT Passphrase:"], .passphrase),
+        (["SETKEYINFO --clear", "SETPROMPT Passphrase:", "SETREPEAT Repeat:"], .passphrase),
+        (["SETKEYINFO --clear", "SETPROMPT PIN:"], .passphrase),
+        (["SETKEYINFO --clear", "SETPROMPT PIN："], .passphrase),
+        (["SETKEYINFO u/backup", "SETPROMPT Password"], .passphrase),
+        (["SETPROMPT PIN"], .passphrase),
+        ([], .passphrase),
+    ] as [([String], EntryLimit)])
+    func thePromptSetsHowMuchTheAgentTakes(lines: [String], limit: EntryLimit) {
+        let dialog = ScriptedDialog([.canceled])
+        _ = replies(dialog, lines + ["GETPIN"])
+        #expect(dialog.limits == [limit])
     }
 
     @Test func aBareRequestShowsPinwardsOwnLabels() {

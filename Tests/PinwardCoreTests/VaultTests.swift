@@ -121,6 +121,21 @@ import Testing
         #expect(answer().pin == "123456")
     }
 
+    @Test func aStoredPinLongerThanTheAgentTakesLeadsToTheTypedDialog() {
+        let longest = String(repeating: "1", count: 88)
+        scripts.keep(longest)
+        #expect(answer().pin == longest)
+        scripts.keep(longest + "1", for: other.text)
+        let typed = answer(for: other, .entered(SecretBytes("654321"), keep: true))
+        #expect(typed.pin == "654321")
+        #expect(typed.offers == [false])
+        let reason = "The stored PIN is longer than the 88 bytes that pinward sends to gpg's agent."
+        #expect(typed.errors == [reason + "\nRun `pinward forget` to delete it."])
+        // The one that went out is the answer's to wipe, and the other is wiped at once.
+        #expect(scripts.seal.released.map(\.count) == [88, 0])
+        #expect(scripts.hasPin(for: other.text))
+    }
+
     // What a file holds is the seal's to read: `aKeyThatDoesNotOpenLeadsToTheTypedDialog`.
     @Test func aFileThatDoesNotReadLeadsToTheTypedDialog() throws {
         try scripts.home.block("12 345 678")

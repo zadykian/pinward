@@ -46,7 +46,7 @@ The next prompt for that card is the system's sheet. It takes a finger, an Apple
 login password, and one cancel ends the request.
 
 Run `pinward forget` before you change the card's PIN, by gpg on this Mac too, or where pinward says
-that the stored PIN does not open. It deletes each stored PIN.
+that the stored PIN does not open or is too long. It deletes each stored PIN.
 
 ## Limits
 

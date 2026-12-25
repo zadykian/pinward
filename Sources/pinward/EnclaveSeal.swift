@@ -24,9 +24,10 @@ struct EnclaveSeal: Seal {
     }
 
     /// Uses the key's public half alone, so the system asks for no finger.
-    func seal(_ pin: SecretBytes, of serial: CardSerial) throws -> SealedPin {
+    func seal(_ pin: SecretBytes, of serial: CardSerial) throws -> Data {
         let key = try SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: Self.accessControl())
-        return try PinCipher.seal(pin, of: serial, to: key.publicKey, restoredBy: key.dataRepresentation)
+        return try JSONEncoder().encode(
+            PinCipher.seal(pin, of: serial, to: key.publicKey, restoredBy: key.dataRepresentation))
     }
 
     func release(_ request: ReleaseRequest) -> Release {

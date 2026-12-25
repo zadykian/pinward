@@ -42,9 +42,9 @@ import Testing
         #expect(home.files == ["12 345 678.json"])
     }
 
-    @Test func aFileThatHoldsNoSealedPinIsAnError() throws {
-        try home.write("{}", for: "12 345 678")
-        #expect(throws: DecodingError.self) { try home.store.pin(of: serial) }
+    @Test func aFileThatDoesNotReadIsAnError() throws {
+        try home.block("12 345 678")
+        #expect(throws: CocoaError.self) { try home.store.pin(of: serial) }
     }
 
     @Test func aDeletedPinIsGoneAndASecondDeletionIsNoError() throws {
@@ -67,7 +67,8 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: home.directory.deletingLastPathComponent().path))
     }
 
-    private func sealed(_ text: String) -> SealedPin {
-        SealedPin(key: Data(text.utf8), encapsulatedKey: Data([0, 255]), ciphertext: Data())
+    /// Bytes that are no text, as a seal's may be.
+    private func sealed(_ text: String) -> Data {
+        Data([0, 255]) + Data(text.utf8)
     }
 }

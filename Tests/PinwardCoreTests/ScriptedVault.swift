@@ -36,8 +36,8 @@ import Foundation
     }
 }
 
-/// A seal that turns each byte over, and binds the serial by its name. Its user agrees, unless `end`
-/// says how else a request ends.
+/// A seal that turns each byte of the PIN over. Its user agrees, unless `end` says how else a request
+/// ends.
 final class ScriptedSeal: Seal {
     /// Why it seals nothing.
     var error: (any Error)?
@@ -46,16 +46,15 @@ final class ScriptedSeal: Seal {
     private(set) var requests: [ReleaseRequest] = []
     private(set) var released: [SecretBytes] = []
 
-    func seal(_ pin: SecretBytes, of serial: CardSerial) throws -> SealedPin {
+    func seal(_ pin: SecretBytes, of serial: CardSerial) throws -> Data {
         if let error { throw error }
-        return SealedPin(
-            key: Data(serial.text.utf8), encapsulatedKey: Data(), ciphertext: pin.withBytes { Data($0.map { ~$0 }) })
+        return pin.withBytes { Data($0.map { ~$0 }) }
     }
 
     func release(_ request: ReleaseRequest) -> Release {
         requests.append(request)
         if let end { return end }
-        let pin = SecretBytes(copying: request.sealed.ciphertext.map { ~$0 })
+        let pin = SecretBytes(copying: request.sealed.map { ~$0 })
         released.append(pin)
         return .released(pin)
     }

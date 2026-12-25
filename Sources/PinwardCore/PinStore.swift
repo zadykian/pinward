@@ -1,6 +1,6 @@
 import Foundation
 
-/// The sealed PINs, a file a card, in the user's Library.
+/// The sealed PINs, a file a card, in the user's Library. It reads none of their bytes: a seal does.
 package struct PinStore {
     private let directory: URL
 
@@ -11,19 +11,17 @@ package struct PinStore {
 
     /// The card's stored PIN, or nil where it has none. Throws where its file is there and cannot be
     /// read.
-    func pin(of serial: CardSerial) throws -> SealedPin? {
-        let contents: Data
+    func pin(of serial: CardSerial) throws -> Data? {
         do {
-            contents = try Data(contentsOf: file(of: serial))
+            return try Data(contentsOf: file(of: serial))
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             return nil
         }
-        return try JSONDecoder().decode(SealedPin.self, from: contents)
     }
 
     /// Stores the card's PIN in place of an older one. A crash leaves the older one or the new one,
     /// never a part.
-    func keep(_ pin: SealedPin, of serial: CardSerial) throws {
+    func keep(_ sealed: Data, of serial: CardSerial) throws {
         try FileManager.default.createDirectory(
             at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let file = file(of: serial)
@@ -32,7 +30,7 @@ package struct PinStore {
         let descriptor = open(draft.path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0o600)
         guard descriptor >= 0 else { throw Self.lastError() }
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-        try handle.write(contentsOf: JSONEncoder().encode(pin))
+        try handle.write(contentsOf: sealed)
         try handle.synchronize()
         guard rename(draft.path, file.path) == 0 else { throw Self.lastError() }
     }

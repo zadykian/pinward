@@ -1,20 +1,22 @@
 import Foundation
 
 /// What seals a card's PIN and asks the user to release it: this Mac's Secure Enclave with the
-/// system's sheet in the program, and a script in the tests.
+/// system's sheet in the program, and a script in the tests. It alone reads the bytes that it gives.
 @MainActor package protocol Seal {
     /// Seals `pin` to a new key, with no question to the user. The card's serial is bound to it, so
     /// that the file of one card opens as no other's.
-    func seal(_ pin: SecretBytes, of serial: CardSerial) throws -> SealedPin
+    func seal(_ pin: SecretBytes, of serial: CardSerial) throws -> Data
 
-    /// Asks the user, waits, and opens the PIN.
+    /// Asks the user, waits, and opens the PIN. Bytes that no `seal` gave end as `failed`, with no
+    /// question to the user.
     func release(_ request: ReleaseRequest) -> Release
 }
 
 /// A stored PIN to release, and what the user is told of it.
 package struct ReleaseRequest: Equatable {
     package var serial: CardSerial
-    package var sealed: SealedPin
+    /// What `Seal.seal` gave for the card.
+    package var sealed: Data
     /// The process that asked gpg's agent.
     package var client: Int32?
     /// The seconds after which a question that nobody answers closes.

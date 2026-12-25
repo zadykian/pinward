@@ -121,11 +121,13 @@ import Testing
         #expect(answer().pin == "123456")
     }
 
-    @Test func aFileThatHoldsNoSealedPinLeadsToTheTypedDialog() throws {
-        try scripts.home.write("{}", for: "12 345 678")
+    // What a file holds is the seal's to read: `aKeyThatDoesNotOpenLeadsToTheTypedDialog`.
+    @Test func aFileThatDoesNotReadLeadsToTheTypedDialog() throws {
+        try scripts.home.block("12 345 678")
         let typed = answer(.entered(SecretBytes("654321")))
         #expect(typed.pin == "654321")
         #expect(typed.offers == [false])
+        #expect(typed.errors.first??.hasPrefix("The stored PIN does not open: ") == true)
         #expect(typed.errors.first??.hasSuffix("\nRun `pinward forget` to delete it.") == true)
         #expect(scripts.seal.requests.isEmpty)
         #expect(scripts.hasPin())

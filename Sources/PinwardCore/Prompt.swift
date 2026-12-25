@@ -13,10 +13,6 @@ package struct Prompt: Equatable {
         var isConfirmation: Bool {
             if case .confirmation = self { true } else { false }
         }
-
-        var isRepeated: Bool {
-            if case .entry(let entry) = self { entry.repeated != nil } else { false }
-        }
     }
 
     package var question: Question

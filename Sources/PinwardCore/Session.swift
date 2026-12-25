@@ -114,7 +114,8 @@ import Foundation
         let isFirst = !hasAskedForEntry
         hasAskedForEntry = true
         let entry = Entry(label: label, repeated: repeated)
-        let card = CardPrompt(label: texts.prompt, description: texts.description, keyInfo: texts.keyInfo)
+        let card = CardPrompt(
+            label: texts.prompt, description: texts.description, keyInfo: texts.keyInfo, error: texts.error)
         guard let card, repeated == nil else { return ask(.entry(entry)) }
         return askForPin(entry, of: card, isFirst: isFirst)
     }
@@ -122,8 +123,7 @@ import Foundation
     /// Answers a card's prompt with its stored PIN, or lets the user type it. A stored PIN goes out
     /// once a process: the agent of a later GnuPG may ask again where the card has refused one.
     private func askForPin(_ entry: Entry, of card: CardPrompt, isFirst: Bool) -> Reply {
-        let isRefused = card.hasRemainingAttempts || texts.error != nil
-        if isRefused { vault.delete(card.serial) }
+        if card.isRefused { vault.delete(card.serial) }
         do {
             guard let sealed = try vault.store.pin(of: card.serial) else {
                 var entry = entry
@@ -131,7 +131,7 @@ import Foundation
                 return ask(.entry(entry), card: card.serial)
             }
             // A refused PIN is here only where its deletion failed.
-            guard isFirst, !isRefused else { return ask(.entry(entry)) }
+            guard isFirst, !card.isRefused else { return ask(.entry(entry)) }
             return release(sealed, of: card.serial, orAsk: entry)
         } catch {
             return askPastUnopened(entry, error.localizedDescription)

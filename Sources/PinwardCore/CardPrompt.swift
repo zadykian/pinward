@@ -7,12 +7,16 @@ struct CardPrompt: Equatable {
     private static let numberLabel = "\u{1E}Number\u{1F}: "
 
     let serial: CardSerial
-    /// Whether a text follows the card's block, in any language: the attempts that remain, which
-    /// scdaemon shows below 3.
-    let hasRemainingAttempts: Bool
+    /// Whether the card has refused the PIN that it got last.
+    let isRefused: Bool
+}
 
-    /// The card's prompt that these make, or nil for any other prompt.
-    init?(label: String?, description: String?, keyInfo: String?) {
+extension CardPrompt {
+    /// The card's prompt that these texts of the agent's make, or nil for any other prompt.
+    ///
+    /// Two of them tell of a refused PIN: any `error`, an empty one too, and a text after the card's
+    /// block, in any language, which is the attempts that remain. scdaemon shows those below 3.
+    init?(label: String?, description: String?, keyInfo: String?, error: String?) {
         guard label == "PIN", keyInfo == "--clear", let description else { return nil }
         // Split by scalars: a carriage return and a line feed make one character.
         let lines = description.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
@@ -20,6 +24,7 @@ struct CardPrompt: Equatable {
             let serial = CardSerial(String(lines[2].dropFirst(Self.numberLabel.count)))
         else { return nil }
         self.serial = serial
-        hasRemainingAttempts = lines[3...].drop { !$0.isEmpty }.contains { !$0.isEmpty }
+        let hasRemainingAttempts = lines[3...].drop { !$0.isEmpty }.contains { !$0.isEmpty }
+        isRefused = hasRemainingAttempts || error != nil
     }
 }

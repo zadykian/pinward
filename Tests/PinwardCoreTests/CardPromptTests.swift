@@ -16,14 +16,19 @@ import Testing
     func theUserPinsPromptNamesItsCard(serial: String, block: String) {
         let prompt = prompt("Please unlock the card\n\n" + block)
         #expect(prompt?.serial.text == serial)
-        #expect(prompt?.hasRemainingAttempts == false)
+        #expect(prompt?.isRefused == false)
     }
 
     @Test(arguments: ["Remaining attempts: 2", "Verbliebene Versuche: 1", "?"])
-    func anyTextAfterTheBlockTellsOfRemainingAttempts(text: String) {
+    func anyTextAfterTheBlockTellsOfARefusedPin(text: String) {
         for block in [Self.block, Self.block + "\nCounter\u{1F}: 7"] {
-            #expect(prompt("Please unlock the card\n\n\(block)\n\n\(text)")?.hasRemainingAttempts == true)
+            #expect(prompt("Please unlock the card\n\n\(block)\n\n\(text)")?.isRefused == true)
         }
+    }
+
+    @Test(arguments: ["Bad PIN (try 2 of 3)", ""])
+    func anErrorOfTheAgentsTellsOfARefusedPin(error: String) {
+        #expect(prompt("Please unlock the card\n\n" + Self.block, error: error)?.isRefused == true)
     }
 
     @Test(arguments: [
@@ -62,15 +67,15 @@ import Testing
     @Test func anotherLabelOrAKeysNameIsNoMatch() {
         let description = "Please unlock the card\n\n" + Self.block
         for label in ["PIN:", "Admin PIN", nil] {
-            #expect(CardPrompt(label: label, description: description, keyInfo: "--clear") == nil)
+            #expect(CardPrompt(label: label, description: description, keyInfo: "--clear", error: nil) == nil)
         }
         for keyInfo in ["n/ABCDEF", "", nil] {
-            #expect(CardPrompt(label: "PIN", description: description, keyInfo: keyInfo) == nil)
+            #expect(CardPrompt(label: "PIN", description: description, keyInfo: keyInfo, error: nil) == nil)
         }
-        #expect(CardPrompt(label: "PIN", description: nil, keyInfo: "--clear") == nil)
+        #expect(CardPrompt(label: "PIN", description: nil, keyInfo: "--clear", error: nil) == nil)
     }
 
-    private func prompt(_ description: String) -> CardPrompt? {
-        CardPrompt(label: "PIN", description: description, keyInfo: "--clear")
+    private func prompt(_ description: String, error: String? = nil) -> CardPrompt? {
+        CardPrompt(label: "PIN", description: description, keyInfo: "--clear", error: error)
     }
 }
